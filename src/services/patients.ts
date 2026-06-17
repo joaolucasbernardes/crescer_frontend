@@ -4,6 +4,7 @@ import type {
   BiologicalSex,
   CreateMeasurementInput,
   DoseStatusLine,
+  GrowthCurve,
   Measurement,
   MeasurementType,
   PagedResponse,
@@ -47,6 +48,16 @@ export async function createMeasurement(
   input: CreateMeasurementInput,
 ): Promise<Measurement> {
   const { data } = await api.post<Measurement>(`/patients/${patientId}/measurements`, input)
+  return data
+}
+
+export async function getGrowthReference(
+  patientId: string,
+  type: MeasurementType,
+): Promise<GrowthCurve> {
+  const { data } = await api.get<GrowthCurve>(`/patients/${patientId}/measurements/reference`, {
+    params: { type },
+  })
   return data
 }
 

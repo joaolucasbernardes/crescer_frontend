@@ -71,6 +71,22 @@ export interface CreateMeasurementInput {
   origin?: MeasurementOrigin
 }
 
+export interface GrowthCurvePoint {
+  ageDays: number
+  value: number
+}
+
+export interface GrowthPercentileLine {
+  percentile: number
+  points: GrowthCurvePoint[]
+}
+
+export interface GrowthCurve {
+  type: MeasurementType
+  sex: BiologicalSex
+  lines: GrowthPercentileLine[]
+}
+
 export type DoseStatus = 'APPLIED' | 'SCHEDULED' | 'DUE' | 'OVERDUE'
 
 export interface DoseStatusLine {

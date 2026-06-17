@@ -4,18 +4,21 @@ import GrowthChart from '@/components/GrowthChart.vue'
 import VaccinePanel from '@/components/VaccinePanel.vue'
 import {
   createMeasurement,
+  getGrowthReference,
   getMeasurementSeries,
   getVaccineStatus,
   recordVaccine,
 } from '@/services/patients'
 import { useAuthStore } from '@/stores/auth'
-import type { DoseStatusLine, Measurement, MeasurementType } from '@/types/api'
+import type { DoseStatusLine, GrowthCurve, Measurement, MeasurementType } from '@/types/api'
 
 const props = defineProps<{ patientId: string }>()
 const auth = useAuthStore()
 
 const weight = ref<Measurement[]>([])
 const height = ref<Measurement[]>([])
+const weightCurve = ref<GrowthCurve | null>(null)
+const heightCurve = ref<GrowthCurve | null>(null)
 const vaccines = ref<DoseStatusLine[]>([])
 const loading = ref(true)
 const error = ref('')
@@ -48,13 +51,17 @@ async function load() {
   loading.value = true
   error.value = ''
   try {
-    const [w, h, v] = await Promise.all([
+    const [w, h, wc, hc, v] = await Promise.all([
       getMeasurementSeries(props.patientId, 'WEIGHT'),
       getMeasurementSeries(props.patientId, 'HEIGHT'),
+      getGrowthReference(props.patientId, 'WEIGHT'),
+      getGrowthReference(props.patientId, 'HEIGHT'),
       getVaccineStatus(props.patientId),
     ])
     weight.value = w
     height.value = h
+    weightCurve.value = wc
+    heightCurve.value = hc
     vaccines.value = v
   } catch {
     error.value = 'Não foi possível carregar o resumo.'
@@ -178,11 +185,19 @@ onMounted(load)
         <div class="grid gap-6 md:grid-cols-2">
           <div class="rounded-card border border-line bg-surface p-4 shadow-soft">
             <h3 class="mb-2 text-sm font-medium text-muted">{{ curveLabels.WEIGHT }}</h3>
-            <GrowthChart :measurements="weight" :label="curveLabels.WEIGHT" />
+            <GrowthChart
+              :measurements="weight"
+              :reference="weightCurve"
+              :label="curveLabels.WEIGHT"
+            />
           </div>
           <div class="rounded-card border border-line bg-surface p-4 shadow-soft">
             <h3 class="mb-2 text-sm font-medium text-muted">{{ curveLabels.HEIGHT }}</h3>
-            <GrowthChart :measurements="height" :label="curveLabels.HEIGHT" />
+            <GrowthChart
+              :measurements="height"
+              :reference="heightCurve"
+              :label="curveLabels.HEIGHT"
+            />
           </div>
         </div>
       </div>
