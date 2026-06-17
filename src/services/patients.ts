@@ -1,11 +1,14 @@
 import { api } from './api'
 import type {
+  AppliedVaccine,
   BiologicalSex,
+  CreateMeasurementInput,
   DoseStatusLine,
   Measurement,
   MeasurementType,
   PagedResponse,
   Patient,
+  RecordVaccineInput,
 } from '@/types/api'
 
 export interface CreatePatientInput {
@@ -39,7 +42,28 @@ export async function getMeasurementSeries(
   return data
 }
 
+export async function createMeasurement(
+  patientId: string,
+  input: CreateMeasurementInput,
+): Promise<Measurement> {
+  const { data } = await api.post<Measurement>(`/patients/${patientId}/measurements`, input)
+  return data
+}
+
 export async function getVaccineStatus(patientId: string): Promise<DoseStatusLine[]> {
   const { data } = await api.get<DoseStatusLine[]>(`/patients/${patientId}/vaccines/status`)
+  return data
+}
+
+export async function listAppliedVaccines(patientId: string): Promise<AppliedVaccine[]> {
+  const { data } = await api.get<AppliedVaccine[]>(`/patients/${patientId}/vaccines`)
+  return data
+}
+
+export async function recordVaccine(
+  patientId: string,
+  input: RecordVaccineInput,
+): Promise<AppliedVaccine> {
+  const { data } = await api.post<AppliedVaccine>(`/patients/${patientId}/vaccines`, input)
   return data
 }

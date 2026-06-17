@@ -62,6 +62,15 @@ export interface Measurement {
   createdAt: string
 }
 
+export type MeasurementOrigin = 'CLINIC' | 'REPORTED_BY_GUARDIAN'
+
+export interface CreateMeasurementInput {
+  type: MeasurementType
+  value: number
+  measuredOn: string
+  origin?: MeasurementOrigin
+}
+
 export type DoseStatus = 'APPLIED' | 'SCHEDULED' | 'DUE' | 'OVERDUE'
 
 export interface DoseStatusLine {
@@ -71,4 +80,141 @@ export interface DoseStatusLine {
   dueDate: string
   status: DoseStatus
   appliedOn: string | null
+}
+
+export interface AppliedVaccine {
+  id: string
+  vaccineCode: string
+  doseNumber: number
+  appliedOn: string
+  lot: string | null
+  manufacturer: string | null
+  applicator: string | null
+  createdAt: string
+}
+
+export interface RecordVaccineInput {
+  vaccineCode: string
+  doseNumber: number
+  appliedOn: string
+  lot?: string
+  manufacturer?: string
+  applicator?: string
+}
+
+export type ConsultationType = 'PUERICULTURA' | 'ACUTE'
+
+export interface Consultation {
+  id: string
+  type: ConsultationType
+  occurredAt: string
+  chiefComplaint: string | null
+  createdAt: string
+}
+
+export interface CreateConsultationInput {
+  type: ConsultationType
+  occurredAt: string
+  chiefComplaint?: string
+}
+
+export interface Addendum {
+  id: string
+  content: string
+  authoredById: string
+  createdAt: string
+}
+
+export interface Evolution {
+  id: string
+  content: string
+  signed: boolean
+  signedById: string | null
+  signedAt: string | null
+  createdAt: string
+  addenda: Addendum[]
+}
+
+export type AllergySeverity = 'MILD' | 'MODERATE' | 'SEVERE'
+
+export interface Allergy {
+  id: string
+  substance: string
+  reaction: string | null
+  severity: AllergySeverity
+  recordedOn: string
+  createdAt: string
+}
+
+export interface CreateAllergyInput {
+  substance: string
+  reaction?: string
+  severity: AllergySeverity
+  recordedOn: string
+}
+
+export interface DoseCalculationInput {
+  medicationName: string
+  mgPerKg: number
+  maxSingleDoseMg: number
+}
+
+export interface DoseCalculation {
+  medicationName: string
+  weightKg: number
+  weightMeasuredOn: string
+  mgPerKg: number
+  maxSingleDoseMg: number
+  recommendedDoseMg: number
+  ceilingApplied: boolean
+  allergies: Allergy[]
+}
+
+export type MilestoneDomain = 'MOTOR' | 'LANGUAGE' | 'SOCIAL' | 'COGNITIVE'
+
+export type MilestoneStatus = 'ACHIEVED' | 'ON_TRACK' | 'ATTENTION'
+
+export interface MilestoneStatusLine {
+  code: string
+  domain: MilestoneDomain
+  description: string
+  limitAgeDays: number
+  status: MilestoneStatus
+  achievedOn: string | null
+}
+
+export interface RecordMilestoneInput {
+  milestoneCode: string
+  achievedOn: string
+}
+
+export type AppointmentStatus = 'SCHEDULED' | 'CONFIRMED' | 'CANCELLED' | 'COMPLETED'
+
+export interface Appointment {
+  id: string
+  patientId: string
+  scheduledAt: string
+  reason: string | null
+  status: AppointmentStatus
+  createdAt: string
+}
+
+export interface ScheduleAppointmentInput {
+  scheduledAt: string
+  reason?: string
+}
+
+export interface Message {
+  id: string
+  content: string
+  authorId: string
+  createdAt: string
+}
+
+export interface EducationalContent {
+  code: string
+  title: string
+  body: string
+  minAgeDays: number
+  maxAgeDays: number
 }
