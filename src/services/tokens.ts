@@ -22,3 +22,15 @@ export function clearTokens(): void {
   localStorage.removeItem(ACCESS_KEY)
   localStorage.removeItem(REFRESH_KEY)
 }
+
+/** Lê os papéis (claim "roles") do access token atual. Vazio se não houver token válido. */
+export function getRoles(): string[] {
+  const token = getAccessToken()
+  if (!token) return []
+  try {
+    const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')))
+    return Array.isArray(payload.roles) ? payload.roles : []
+  } catch {
+    return []
+  }
+}

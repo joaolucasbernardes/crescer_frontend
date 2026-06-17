@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { api } from '@/services/api'
-import { clearTokens, getAccessToken, setTokens } from '@/services/tokens'
+import { clearTokens, getAccessToken, getRoles, setTokens } from '@/services/tokens'
 import type { LoginResponse } from '@/types/api'
 
 interface AuthState {
@@ -18,6 +18,12 @@ export const useAuthStore = defineStore('auth', {
     mfaSetup: null,
     pending: null,
   }),
+
+  getters: {
+    roles: (): string[] => getRoles(),
+    // Só o médico escreve, assina e adiciona evoluções (RN-03).
+    isDoctor: (): boolean => getRoles().includes('MEDICO'),
+  },
 
   actions: {
     /** Primeiro passo do login: e-mail + senha. Pode exigir MFA ou configuração de MFA. */
