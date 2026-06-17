@@ -5,6 +5,7 @@ import AppointmentPanel from '@/components/AppointmentPanel.vue'
 import ConsultationsPanel from '@/components/ConsultationsPanel.vue'
 import DoseCalculator from '@/components/DoseCalculator.vue'
 import EducationPanel from '@/components/EducationPanel.vue'
+import GuardianPanel from '@/components/GuardianPanel.vue'
 import MessagePanel from '@/components/MessagePanel.vue'
 import MilestonePanel from '@/components/MilestonePanel.vue'
 import PatientOverview from '@/components/PatientOverview.vue'
@@ -26,6 +27,7 @@ type TabKey =
   | 'safety'
   | 'development'
   | 'appointments'
+  | 'guardians'
   | 'messages'
   | 'education'
 
@@ -35,6 +37,7 @@ const tabs: { key: TabKey; label: string }[] = [
   { key: 'safety', label: 'Alergias e dose' },
   { key: 'development', label: 'Desenvolvimento' },
   { key: 'appointments', label: 'Agenda' },
+  { key: 'guardians', label: 'Responsáveis' },
   { key: 'messages', label: 'Mensagens' },
   { key: 'education', label: 'Conteúdo' },
 ]
@@ -126,6 +129,7 @@ watch(() => props.id, load)
       </div>
       <MilestonePanel v-else-if="active === 'development'" :patient-id="patient.id" />
       <AppointmentPanel v-else-if="active === 'appointments'" :patient-id="patient.id" />
+      <GuardianPanel v-else-if="active === 'guardians'" :patient-id="patient.id" />
       <MessagePanel v-else-if="active === 'messages'" :patient-id="patient.id" />
       <EducationPanel v-else-if="active === 'education'" :patient-id="patient.id" />
     </div>

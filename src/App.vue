@@ -52,6 +52,13 @@ async function logout() {
             >
               Agenda
             </router-link>
+            <router-link
+              to="/guardians"
+              class="text-muted hover:text-ink"
+              active-class="text-primary-strong"
+            >
+              Responsáveis
+            </router-link>
           </nav>
         </div>
         <button class="text-sm text-muted hover:text-ink" @click="logout">Sair</button>
