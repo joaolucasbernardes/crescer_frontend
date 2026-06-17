@@ -6,9 +6,11 @@ import { formatDate } from '@/utils/format'
 
 const props = defineProps<{ patientId: string }>()
 
-const form = ref<{ medicationName: string; mgPerKg: number | null; maxSingleDoseMg: number | null }>(
-  { medicationName: '', mgPerKg: null, maxSingleDoseMg: null },
-)
+const form = ref<{
+  medicationName: string
+  mgPerKg: number | null
+  maxSingleDoseMg: number | null
+}>({ medicationName: '', mgPerKg: null, maxSingleDoseMg: null })
 const result = ref<DoseCalculation | null>(null)
 const error = ref('')
 const loading = ref(false)
@@ -93,10 +95,7 @@ async function submit() {
       {{ error }}
     </p>
 
-    <div
-      v-if="result"
-      class="mt-4 rounded-card border border-line bg-surface p-4 shadow-soft"
-    >
+    <div v-if="result" class="mt-4 rounded-card border border-line bg-surface p-4 shadow-soft">
       <p class="text-sm text-muted">
         Peso usado:
         <span class="nums-tabular font-medium text-ink">{{ result.weightKg }} kg</span>

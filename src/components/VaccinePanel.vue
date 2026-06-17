@@ -31,7 +31,11 @@ const tone: Record<DoseStatus, string> = {
         </tr>
       </thead>
       <tbody>
-        <tr v-for="d in doses" :key="d.vaccineCode + '-' + d.doseNumber" class="border-t border-line">
+        <tr
+          v-for="d in doses"
+          :key="d.vaccineCode + '-' + d.doseNumber"
+          class="border-t border-line"
+        >
           <td class="px-4 py-2 text-ink">{{ d.vaccineName }}</td>
           <td class="nums-tabular px-4 py-2 text-ink">{{ d.doseNumber }}</td>
           <td class="nums-tabular px-4 py-2 text-muted">{{ d.dueDate }}</td>

@@ -131,7 +131,10 @@ onMounted(load)
           <p v-if="a.reason" class="text-sm text-muted">{{ a.reason }}</p>
         </div>
         <div class="flex items-center gap-2">
-          <span class="rounded-full px-2.5 py-0.5 text-xs font-medium" :class="statusTone[a.status]">
+          <span
+            class="rounded-full px-2.5 py-0.5 text-xs font-medium"
+            :class="statusTone[a.status]"
+          >
             {{ statusLabel[a.status] }}
           </span>
           <template v-if="a.status === 'SCHEDULED' || a.status === 'CONFIRMED'">

@@ -78,7 +78,9 @@ onMounted(load)
 
     <div v-else class="space-y-6">
       <div v-for="(items, domain) in grouped" :key="domain">
-        <h3 class="mb-2 text-sm font-medium text-muted">{{ domainLabel[domain as MilestoneDomain] }}</h3>
+        <h3 class="mb-2 text-sm font-medium text-muted">
+          {{ domainLabel[domain as MilestoneDomain] }}
+        </h3>
         <ul class="space-y-2">
           <li
             v-for="m in items"

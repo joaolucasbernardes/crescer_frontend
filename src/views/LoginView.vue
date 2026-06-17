@@ -62,7 +62,12 @@ async function submitCode() {
   <div class="flex min-h-svh items-center justify-center px-6">
     <div class="w-full max-w-sm rounded-card border border-line bg-surface p-8 shadow-card">
       <div class="mb-6 flex items-center gap-2">
-        <svg class="h-8 w-11 text-primary-strong" viewBox="0 0 48 36" fill="none" aria-hidden="true">
+        <svg
+          class="h-8 w-11 text-primary-strong"
+          viewBox="0 0 48 36"
+          fill="none"
+          aria-hidden="true"
+        >
           <path
             d="M2 32C12 30 16 10 26 9c8-1 12 9 20 6"
             stroke="currentColor"
@@ -75,7 +80,11 @@ async function submitCode() {
       </div>
 
       <!-- Passo 1: credenciais -->
-      <form v-if="!auth.mfaRequired && !auth.mfaSetup" class="space-y-4" @submit.prevent="submitCredentials">
+      <form
+        v-if="!auth.mfaRequired && !auth.mfaSetup"
+        class="space-y-4"
+        @submit.prevent="submitCredentials"
+      >
         <h2 class="text-lg font-medium text-ink">Entrar</h2>
         <div>
           <label class="mb-1 block text-sm text-muted" for="email">E-mail</label>

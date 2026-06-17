@@ -1,6 +1,11 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { listGuardians, linkGuardian, listGuardianLinks, unlinkGuardian } from '@/services/guardians'
+import {
+  listGuardians,
+  linkGuardian,
+  listGuardianLinks,
+  unlinkGuardian,
+} from '@/services/guardians'
 import type { Guardian, GuardianLink, Relationship } from '@/types/api'
 import { formatDateTime } from '@/utils/format'
 
@@ -149,7 +154,9 @@ onMounted(load)
         <div>
           <p class="font-medium text-ink">
             {{ l.guardianName }}
-            <span class="text-sm font-normal text-muted">· {{ relationshipLabel[l.relationship] }}</span>
+            <span class="text-sm font-normal text-muted"
+              >· {{ relationshipLabel[l.relationship] }}</span
+            >
           </p>
           <p class="nums-tabular text-xs text-muted">
             Consentimento {{ l.consentTermVersion }} em {{ formatDateTime(l.consentGrantedAt) }}

@@ -4,10 +4,38 @@ import type { DoseStatusLine } from '@/types/api'
 import VaccinePanel from './VaccinePanel.vue'
 
 const doses: DoseStatusLine[] = [
-  { vaccineCode: 'BCG', vaccineName: 'BCG', doseNumber: 1, dueDate: '2024-01-01', status: 'APPLIED', appliedOn: '2024-01-02' },
-  { vaccineCode: 'PENTA', vaccineName: 'Pentavalente', doseNumber: 2, dueDate: '2024-04-30', status: 'SCHEDULED', appliedOn: null },
-  { vaccineCode: 'VIP', vaccineName: 'Poliomielite', doseNumber: 1, dueDate: '2024-03-01', status: 'DUE', appliedOn: null },
-  { vaccineCode: 'ROTA', vaccineName: 'Rotavírus', doseNumber: 1, dueDate: '2023-12-01', status: 'OVERDUE', appliedOn: null },
+  {
+    vaccineCode: 'BCG',
+    vaccineName: 'BCG',
+    doseNumber: 1,
+    dueDate: '2024-01-01',
+    status: 'APPLIED',
+    appliedOn: '2024-01-02',
+  },
+  {
+    vaccineCode: 'PENTA',
+    vaccineName: 'Pentavalente',
+    doseNumber: 2,
+    dueDate: '2024-04-30',
+    status: 'SCHEDULED',
+    appliedOn: null,
+  },
+  {
+    vaccineCode: 'VIP',
+    vaccineName: 'Poliomielite',
+    doseNumber: 1,
+    dueDate: '2024-03-01',
+    status: 'DUE',
+    appliedOn: null,
+  },
+  {
+    vaccineCode: 'ROTA',
+    vaccineName: 'Rotavírus',
+    doseNumber: 1,
+    dueDate: '2023-12-01',
+    status: 'OVERDUE',
+    appliedOn: null,
+  },
 ]
 
 describe('VaccinePanel', () => {

@@ -3,7 +3,9 @@ import { describe, expect, it, vi } from 'vitest'
 import type { DoseCalculation } from '@/types/api'
 
 const calculateDose = vi.fn()
-vi.mock('@/services/safety', () => ({ calculateDose: (...args: unknown[]) => calculateDose(...args) }))
+vi.mock('@/services/safety', () => ({
+  calculateDose: (...args: unknown[]) => calculateDose(...args),
+}))
 
 import DoseCalculator from './DoseCalculator.vue'
 

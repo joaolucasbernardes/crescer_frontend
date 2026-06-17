@@ -43,6 +43,8 @@ const options: ChartOptions<'line'> = {
 <template>
   <div class="h-64">
     <Line v-if="measurements.length" :data="chartData" :options="options" />
-    <p v-else class="py-8 text-center text-sm text-muted">Sem medidas registradas para esta curva.</p>
+    <p v-else class="py-8 text-center text-sm text-muted">
+      Sem medidas registradas para esta curva.
+    </p>
   </div>
 </template>

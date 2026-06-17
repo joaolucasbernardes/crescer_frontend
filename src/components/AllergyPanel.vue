@@ -161,7 +161,9 @@ onMounted(load)
             </span>
           </div>
           <p v-if="a.reaction" class="text-sm text-muted">{{ a.reaction }}</p>
-          <p class="nums-tabular text-xs text-muted">Registrada em {{ formatDate(a.recordedOn) }}</p>
+          <p class="nums-tabular text-xs text-muted">
+            Registrada em {{ formatDate(a.recordedOn) }}
+          </p>
         </div>
         <button class="text-sm text-muted hover:text-danger" @click="remove(a.id)">Remover</button>
       </li>

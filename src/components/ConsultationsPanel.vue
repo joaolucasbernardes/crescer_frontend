@@ -164,9 +164,7 @@ onMounted(load)
     <p v-else-if="error" class="rounded-control bg-danger/15 px-3 py-2 text-sm text-ink">
       {{ error }}
     </p>
-    <p v-else-if="!consultations.length" class="text-muted">
-      Nenhuma consulta registrada ainda.
-    </p>
+    <p v-else-if="!consultations.length" class="text-muted">Nenhuma consulta registrada ainda.</p>
 
     <ul v-else class="space-y-3">
       <li

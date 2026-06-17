@@ -102,7 +102,9 @@ onMounted(load)
     </form>
 
     <p v-if="loading" class="text-muted">Carregando…</p>
-    <p v-else-if="error" class="rounded-control bg-danger/15 px-3 py-2 text-sm text-ink">{{ error }}</p>
+    <p v-else-if="error" class="rounded-control bg-danger/15 px-3 py-2 text-sm text-ink">
+      {{ error }}
+    </p>
     <p v-else-if="!patients.length" class="text-muted">
       Nenhum paciente ainda. Cadastre o primeiro para começar.
     </p>
