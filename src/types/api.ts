@@ -218,3 +218,37 @@ export interface EducationalContent {
   minAgeDays: number
   maxAgeDays: number
 }
+
+export type Relationship = 'MOTHER' | 'FATHER' | 'GRANDPARENT' | 'LEGAL_GUARDIAN' | 'OTHER'
+
+export interface Guardian {
+  id: string
+  fullName: string
+  cpf: string | null
+  email: string | null
+  phone: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface GuardianInput {
+  fullName: string
+  cpf?: string
+  email?: string
+  phone?: string
+}
+
+export interface GuardianLink {
+  id: string
+  guardianId: string
+  guardianName: string
+  relationship: Relationship
+  consentTermVersion: string
+  consentGrantedAt: string
+}
+
+export interface CreateGuardianLinkInput {
+  guardianId: string
+  relationship: Relationship
+  consentTermVersion: string
+}
