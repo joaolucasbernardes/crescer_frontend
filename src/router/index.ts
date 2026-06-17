@@ -22,6 +22,11 @@ const router = createRouter({
       component: () => import('@/views/PatientDetailView.vue'),
       props: true,
     },
+    {
+      path: '/agenda',
+      name: 'agenda',
+      component: () => import('@/views/AgendaView.vue'),
+    },
   ],
 })
 

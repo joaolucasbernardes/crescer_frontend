@@ -1,39 +1,67 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
-import GrowthChart from '@/components/GrowthChart.vue'
-import VaccinePanel from '@/components/VaccinePanel.vue'
-import { getMeasurementSeries, getPatient, getVaccineStatus } from '@/services/patients'
-import type { DoseStatusLine, Measurement, MeasurementType, Patient } from '@/types/api'
+import { computed, onMounted, ref, watch } from 'vue'
+import AllergyPanel from '@/components/AllergyPanel.vue'
+import AppointmentPanel from '@/components/AppointmentPanel.vue'
+import ConsultationsPanel from '@/components/ConsultationsPanel.vue'
+import DoseCalculator from '@/components/DoseCalculator.vue'
+import EducationPanel from '@/components/EducationPanel.vue'
+import MessagePanel from '@/components/MessagePanel.vue'
+import MilestonePanel from '@/components/MilestonePanel.vue'
+import PatientOverview from '@/components/PatientOverview.vue'
+import { getPatient } from '@/services/patients'
+import { listAllergies } from '@/services/safety'
+import type { Allergy, Patient } from '@/types/api'
+import { formatAge, formatDate } from '@/utils/format'
 
 const props = defineProps<{ id: string }>()
 
 const patient = ref<Patient | null>(null)
-const weight = ref<Measurement[]>([])
-const height = ref<Measurement[]>([])
-const vaccines = ref<DoseStatusLine[]>([])
+const allergies = ref<Allergy[]>([])
 const loading = ref(true)
 const error = ref('')
 
-const curveLabels: Record<MeasurementType, string> = {
-  WEIGHT: 'Peso (kg)',
-  HEIGHT: 'Estatura (cm)',
-  HEAD_CIRCUMFERENCE: 'Perímetro cefálico (cm)',
+type TabKey =
+  | 'overview'
+  | 'records'
+  | 'safety'
+  | 'development'
+  | 'appointments'
+  | 'messages'
+  | 'education'
+
+const tabs: { key: TabKey; label: string }[] = [
+  { key: 'overview', label: 'Resumo' },
+  { key: 'records', label: 'Prontuário' },
+  { key: 'safety', label: 'Alergias e dose' },
+  { key: 'development', label: 'Desenvolvimento' },
+  { key: 'appointments', label: 'Agenda' },
+  { key: 'messages', label: 'Mensagens' },
+  { key: 'education', label: 'Conteúdo' },
+]
+const active = ref<TabKey>('overview')
+
+const ageDays = computed(() => {
+  if (!patient.value) return 0
+  const [y, m, d] = patient.value.birthDate.split('-').map(Number)
+  const birth = new Date(y, m - 1, d)
+  return Math.floor((Date.now() - birth.getTime()) / 86_400_000)
+})
+
+async function loadAllergies() {
+  try {
+    allergies.value = await listAllergies(props.id)
+  } catch {
+    // O alerta de alergia é auxiliar; falha aqui não bloqueia o prontuário.
+    allergies.value = []
+  }
 }
 
 async function load() {
   loading.value = true
   error.value = ''
   try {
-    const [p, w, h, v] = await Promise.all([
-      getPatient(props.id),
-      getMeasurementSeries(props.id, 'WEIGHT'),
-      getMeasurementSeries(props.id, 'HEIGHT'),
-      getVaccineStatus(props.id),
-    ])
-    patient.value = p
-    weight.value = w
-    height.value = h
-    vaccines.value = v
+    patient.value = await getPatient(props.id)
+    await loadAllergies()
   } catch {
     error.value = 'Não foi possível carregar o prontuário.'
   } finally {
@@ -42,6 +70,8 @@ async function load() {
 }
 
 onMounted(load)
+// Recarrega ao navegar entre pacientes sem desmontar a view.
+watch(() => props.id, load)
 </script>
 
 <template>
@@ -53,33 +83,51 @@ onMounted(load)
       {{ error }}
     </p>
 
-    <div v-else-if="patient" class="mt-4 space-y-8">
-      <header>
+    <div v-else-if="patient" class="mt-4">
+      <header class="mb-4">
         <h1 class="font-display text-2xl font-semibold text-ink">{{ patient.fullName }}</h1>
         <p class="nums-tabular text-sm text-muted">
-          Nascimento: {{ patient.birthDate }} ·
+          {{ formatDate(patient.birthDate) }} · {{ formatAge(ageDays) }} ·
           {{ patient.sex === 'MALE' ? 'Masculino' : 'Feminino' }}
         </p>
       </header>
 
-      <div>
-        <h2 class="mb-3 font-display text-lg font-medium text-ink">Curvas de crescimento</h2>
-        <div class="grid gap-6 md:grid-cols-2">
-          <div class="rounded-card border border-line bg-surface p-4 shadow-soft">
-            <h3 class="mb-2 text-sm font-medium text-muted">{{ curveLabels.WEIGHT }}</h3>
-            <GrowthChart :measurements="weight" :label="curveLabels.WEIGHT" />
-          </div>
-          <div class="rounded-card border border-line bg-surface p-4 shadow-soft">
-            <h3 class="mb-2 text-sm font-medium text-muted">{{ curveLabels.HEIGHT }}</h3>
-            <GrowthChart :measurements="height" :label="curveLabels.HEIGHT" />
-          </div>
-        </div>
+      <!-- Alergias sempre visíveis (RN-12). -->
+      <div
+        v-if="allergies.length"
+        class="mb-6 rounded-card bg-danger/15 px-4 py-2 text-sm text-ink"
+        role="alert"
+      >
+        <span class="font-medium">Alergias:</span>
+        {{ allergies.map((a) => a.substance).join(', ') }}
       </div>
 
-      <div>
-        <h2 class="mb-3 font-display text-lg font-medium text-ink">Situação vacinal</h2>
-        <VaccinePanel :doses="vaccines" />
+      <nav class="mb-6 flex flex-wrap gap-2 border-b border-line">
+        <button
+          v-for="t in tabs"
+          :key="t.key"
+          class="-mb-px border-b-2 px-3 py-2 text-sm font-medium transition"
+          :class="
+            active === t.key
+              ? 'border-primary-strong text-primary-strong'
+              : 'border-transparent text-muted hover:text-ink'
+          "
+          @click="active = t.key"
+        >
+          {{ t.label }}
+        </button>
+      </nav>
+
+      <PatientOverview v-if="active === 'overview'" :patient-id="patient.id" />
+      <ConsultationsPanel v-else-if="active === 'records'" :patient-id="patient.id" />
+      <div v-else-if="active === 'safety'" class="space-y-8">
+        <AllergyPanel :patient-id="patient.id" @changed="loadAllergies" />
+        <DoseCalculator :patient-id="patient.id" />
       </div>
+      <MilestonePanel v-else-if="active === 'development'" :patient-id="patient.id" />
+      <AppointmentPanel v-else-if="active === 'appointments'" :patient-id="patient.id" />
+      <MessagePanel v-else-if="active === 'messages'" :patient-id="patient.id" />
+      <EducationPanel v-else-if="active === 'education'" :patient-id="patient.id" />
     </div>
   </section>
 </template>
