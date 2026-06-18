@@ -51,6 +51,17 @@ export async function createMeasurement(
   return data
 }
 
+/** Baixa a cópia completa dos dados do paciente em JSON (RN-17 / LGPD). */
+export async function exportPatientData(patientId: string): Promise<void> {
+  const { data } = await api.get<Blob>(`/patients/${patientId}/export`, { responseType: 'blob' })
+  const url = URL.createObjectURL(data)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = `paciente-${patientId}.json`
+  link.click()
+  URL.revokeObjectURL(url)
+}
+
 export async function getGrowthReference(
   patientId: string,
   type: MeasurementType,

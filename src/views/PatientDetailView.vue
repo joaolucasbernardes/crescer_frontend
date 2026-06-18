@@ -11,17 +11,31 @@ import MessagePanel from '@/components/MessagePanel.vue'
 import MilestonePanel from '@/components/MilestonePanel.vue'
 import PatientOverview from '@/components/PatientOverview.vue'
 import PrescriptionPanel from '@/components/PrescriptionPanel.vue'
-import { getPatient } from '@/services/patients'
+import { exportPatientData, getPatient } from '@/services/patients'
 import { listAllergies } from '@/services/safety'
+import { useAuthStore } from '@/stores/auth'
 import type { Allergy, Patient } from '@/types/api'
 import { formatAge, formatDate } from '@/utils/format'
 
 const props = defineProps<{ id: string }>()
+const auth = useAuthStore()
 
 const patient = ref<Patient | null>(null)
 const allergies = ref<Allergy[]>([])
 const loading = ref(true)
 const error = ref('')
+const exporting = ref(false)
+
+async function exportData() {
+  exporting.value = true
+  try {
+    await exportPatientData(props.id)
+  } catch {
+    error.value = 'Não foi possível exportar os dados.'
+  } finally {
+    exporting.value = false
+  }
+}
 
 type TabKey =
   | 'overview'
@@ -93,12 +107,22 @@ watch(() => props.id, load)
     </p>
 
     <div v-else-if="patient" class="mt-4">
-      <header class="mb-4">
-        <h1 class="font-display text-2xl font-semibold text-ink">{{ patient.fullName }}</h1>
-        <p class="nums-tabular text-sm text-muted">
-          {{ formatDate(patient.birthDate) }} · {{ formatAge(ageDays) }} ·
-          {{ patient.sex === 'MALE' ? 'Masculino' : 'Feminino' }}
-        </p>
+      <header class="mb-4 flex items-start justify-between gap-4">
+        <div>
+          <h1 class="font-display text-2xl font-semibold text-ink">{{ patient.fullName }}</h1>
+          <p class="nums-tabular text-sm text-muted">
+            {{ formatDate(patient.birthDate) }} · {{ formatAge(ageDays) }} ·
+            {{ patient.sex === 'MALE' ? 'Masculino' : 'Feminino' }}
+          </p>
+        </div>
+        <button
+          v-if="auth.isDoctor"
+          :disabled="exporting"
+          class="shrink-0 rounded-control border border-line px-3 py-1.5 text-sm text-primary-strong hover:border-primary disabled:opacity-60"
+          @click="exportData"
+        >
+          {{ exporting ? 'Exportando…' : 'Exportar dados' }}
+        </button>
       </header>
 
       <!-- Alergias sempre visíveis (RN-12). -->
