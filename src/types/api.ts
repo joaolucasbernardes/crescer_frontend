@@ -87,6 +87,15 @@ export interface GrowthCurve {
   lines: GrowthPercentileLine[]
 }
 
+export interface Attachment {
+  id: string
+  fileName: string
+  contentType: string
+  sizeBytes: number
+  uploadedById: string
+  createdAt: string
+}
+
 export type DoseStatus = 'APPLIED' | 'SCHEDULED' | 'DUE' | 'OVERDUE'
 
 export interface DoseStatusLine {

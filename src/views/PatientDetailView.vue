@@ -2,6 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import AllergyPanel from '@/components/AllergyPanel.vue'
 import AppointmentPanel from '@/components/AppointmentPanel.vue'
+import AttachmentPanel from '@/components/AttachmentPanel.vue'
 import ConsultationsPanel from '@/components/ConsultationsPanel.vue'
 import DoseCalculator from '@/components/DoseCalculator.vue'
 import EducationPanel from '@/components/EducationPanel.vue'
@@ -29,6 +30,7 @@ type TabKey =
   | 'appointments'
   | 'guardians'
   | 'messages'
+  | 'attachments'
   | 'education'
 
 const tabs: { key: TabKey; label: string }[] = [
@@ -39,6 +41,7 @@ const tabs: { key: TabKey; label: string }[] = [
   { key: 'appointments', label: 'Agenda' },
   { key: 'guardians', label: 'Responsáveis' },
   { key: 'messages', label: 'Mensagens' },
+  { key: 'attachments', label: 'Anexos' },
   { key: 'education', label: 'Conteúdo' },
 ]
 const active = ref<TabKey>('overview')
@@ -131,6 +134,7 @@ watch(() => props.id, load)
       <AppointmentPanel v-else-if="active === 'appointments'" :patient-id="patient.id" />
       <GuardianPanel v-else-if="active === 'guardians'" :patient-id="patient.id" />
       <MessagePanel v-else-if="active === 'messages'" :patient-id="patient.id" />
+      <AttachmentPanel v-else-if="active === 'attachments'" :patient-id="patient.id" />
       <EducationPanel v-else-if="active === 'education'" :patient-id="patient.id" />
     </div>
   </section>
