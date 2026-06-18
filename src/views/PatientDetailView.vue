@@ -10,6 +10,7 @@ import GuardianPanel from '@/components/GuardianPanel.vue'
 import MessagePanel from '@/components/MessagePanel.vue'
 import MilestonePanel from '@/components/MilestonePanel.vue'
 import PatientOverview from '@/components/PatientOverview.vue'
+import PrescriptionPanel from '@/components/PrescriptionPanel.vue'
 import { getPatient } from '@/services/patients'
 import { listAllergies } from '@/services/safety'
 import type { Allergy, Patient } from '@/types/api'
@@ -26,6 +27,7 @@ type TabKey =
   | 'overview'
   | 'records'
   | 'safety'
+  | 'prescriptions'
   | 'development'
   | 'appointments'
   | 'guardians'
@@ -37,6 +39,7 @@ const tabs: { key: TabKey; label: string }[] = [
   { key: 'overview', label: 'Resumo' },
   { key: 'records', label: 'Prontuário' },
   { key: 'safety', label: 'Alergias e dose' },
+  { key: 'prescriptions', label: 'Prescrições' },
   { key: 'development', label: 'Desenvolvimento' },
   { key: 'appointments', label: 'Agenda' },
   { key: 'guardians', label: 'Responsáveis' },
@@ -130,6 +133,7 @@ watch(() => props.id, load)
         <AllergyPanel :patient-id="patient.id" @changed="loadAllergies" />
         <DoseCalculator :patient-id="patient.id" />
       </div>
+      <PrescriptionPanel v-else-if="active === 'prescriptions'" :patient-id="patient.id" />
       <MilestonePanel v-else-if="active === 'development'" :patient-id="patient.id" />
       <AppointmentPanel v-else-if="active === 'appointments'" :patient-id="patient.id" />
       <GuardianPanel v-else-if="active === 'guardians'" :patient-id="patient.id" />

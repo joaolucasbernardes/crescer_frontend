@@ -87,6 +87,35 @@ export interface GrowthCurve {
   lines: GrowthPercentileLine[]
 }
 
+export type MedicationRoute =
+  | 'ORAL'
+  | 'TOPICAL'
+  | 'INHALATION'
+  | 'INTRAVENOUS'
+  | 'INTRAMUSCULAR'
+  | 'SUBCUTANEOUS'
+  | 'RECTAL'
+  | 'OPHTHALMIC'
+  | 'OTHER'
+
+export interface PrescriptionItem {
+  id: string
+  medicationName: string
+  dosage: string
+  route: MedicationRoute
+  frequency: string
+  durationDays: number | null
+  instructions: string | null
+}
+
+export interface Prescription {
+  id: string
+  prescribedById: string
+  notes: string | null
+  createdAt: string
+  items: PrescriptionItem[]
+}
+
 export interface Attachment {
   id: string
   fileName: string
