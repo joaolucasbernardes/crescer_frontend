@@ -1,5 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import { getAccessToken } from '@/services/tokens'
+import { getAccessToken, getRoles } from '@/services/tokens'
 
 const router = createRouter({
   history: createWebHistory(),
@@ -28,9 +28,10 @@ const router = createRouter({
       component: () => import('@/views/AgendaView.vue'),
     },
     {
-      path: '/guardians',
-      name: 'guardians',
-      component: () => import('@/views/GuardiansView.vue'),
+      path: '/admin',
+      name: 'admin',
+      component: () => import('@/views/AdminView.vue'),
+      meta: { admin: true },
     },
   ],
 })
@@ -41,6 +42,10 @@ router.beforeEach((to) => {
     return { name: 'login', query: { redirect: to.fullPath } }
   }
   if (to.name === 'login' && getAccessToken()) {
+    return { name: 'patients' }
+  }
+  // Área administrativa: espelha o gate do backend (apenas ADMIN). Sem o papel, volta ao atendimento.
+  if (to.meta.admin && !getRoles().includes('ADMIN')) {
     return { name: 'patients' }
   }
   return true
