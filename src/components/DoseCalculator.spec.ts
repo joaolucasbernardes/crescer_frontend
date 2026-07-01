@@ -7,6 +7,11 @@ vi.mock('@/services/safety', () => ({
   calculateDose: (...args: unknown[]) => calculateDose(...args),
 }))
 
+// O autocomplete de nome consulta uma base externa; isola-se no teste.
+vi.mock('@/services/medications', () => ({
+  searchMedications: vi.fn().mockResolvedValue([]),
+}))
+
 import DoseCalculator from './DoseCalculator.vue'
 
 function fill(wrapper: ReturnType<typeof mount>) {
