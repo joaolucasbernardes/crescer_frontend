@@ -2,6 +2,8 @@
 
 export type BiologicalSex = 'MALE' | 'FEMALE'
 
+export type Role = 'ADMIN' | 'MEDICO' | 'SECRETARIA'
+
 export interface TokenResponse {
   accessToken: string
   refreshToken: string
@@ -36,6 +38,9 @@ export interface Patient {
   fullName: string
   birthDate: string
   sex: BiologicalSex
+  archived: boolean
+  archivedAt: string | null
+  archivedReason: string | null
   createdAt: string
   updatedAt: string
 }
@@ -156,6 +161,21 @@ export interface RecordVaccineInput {
   applicator?: string
 }
 
+export interface VaccineCatalogEntry {
+  id: string
+  code: string
+  name: string
+  manufacturer: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface VaccineCatalogInput {
+  code: string
+  name: string
+  manufacturer?: string
+}
+
 export type ConsultationType = 'PUERICULTURA' | 'ACUTE'
 
 export interface Consultation {
@@ -247,6 +267,7 @@ export type AppointmentStatus = 'SCHEDULED' | 'CONFIRMED' | 'CANCELLED' | 'COMPL
 export interface Appointment {
   id: string
   patientId: string
+  patientName: string
   scheduledAt: string
   reason: string | null
   status: AppointmentStatus
@@ -275,12 +296,33 @@ export interface EducationalContent {
 
 export type Relationship = 'MOTHER' | 'FATHER' | 'GRANDPARENT' | 'LEGAL_GUARDIAN' | 'OTHER'
 
+export interface Address {
+  postalCode: string | null
+  street: string | null
+  number: string | null
+  complement: string | null
+  neighborhood: string | null
+  city: string | null
+  state: string | null
+}
+
+export interface AddressInput {
+  postalCode?: string
+  street?: string
+  number?: string
+  complement?: string
+  neighborhood?: string
+  city?: string
+  state?: string
+}
+
 export interface Guardian {
   id: string
   fullName: string
   cpf: string | null
   email: string | null
   phone: string | null
+  address: Address | null
   createdAt: string
   updatedAt: string
 }
@@ -290,6 +332,18 @@ export interface GuardianInput {
   cpf?: string
   email?: string
   phone?: string
+  address?: AddressInput
+}
+
+// Responsável obrigatório no cadastro do paciente: relação + consentimento, além do contato.
+export interface PrimaryGuardianInput {
+  fullName: string
+  cpf?: string
+  email?: string
+  phone: string
+  address?: AddressInput
+  relationship: Relationship
+  consentTermVersion: string
 }
 
 export interface GuardianLink {
@@ -305,4 +359,35 @@ export interface CreateGuardianLinkInput {
   guardianId: string
   relationship: Relationship
   consentTermVersion: string
+}
+
+// --- Administração (ADMIN) ---
+
+export interface AdminUser {
+  id: string
+  name: string
+  email: string
+  roles: Role[]
+  active: boolean
+  mfaEnabled: boolean
+  createdAt: string
+}
+
+export interface CreateUserInput {
+  name: string
+  email: string
+  password: string
+  roles: Role[]
+}
+
+export interface AuditEntry {
+  id: string
+  seq: number
+  occurredAt: string
+  actorEmail: string | null
+  action: string
+  httpMethod: string | null
+  path: string | null
+  statusCode: number | null
+  ip: string | null
 }
