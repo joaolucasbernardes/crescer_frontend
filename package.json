@@ -9,11 +9,12 @@
   ],
   "scripts": {
     "build:api": "npm run build -w @crescer/api",
-    "build": "npm run build -w @crescer/api && npm run build -w @crescer/medico",
-    "test": "npm run build -w @crescer/api && npm run test -w @crescer/medico",
-    "dev": "npm run build -w @crescer/api && npm run dev -w @crescer/medico",
-    "lint": "npm run lint -w @crescer/medico",
-    "format:check": "npm run format:check -w @crescer/medico",
+    "build": "npm run build:api && npm run build -w @crescer/medico && npm run build -w @crescer/familia",
+    "test": "npm run build:api && npm run test -w @crescer/medico && npm run test -w @crescer/familia",
+    "dev": "npm run build:api && npm run dev -w @crescer/medico",
+    "dev:familia": "npm run build:api && npm run dev -w @crescer/familia",
+    "lint": "npm run lint -w @crescer/medico && npm run lint -w @crescer/familia",
+    "format:check": "npm run format:check -w @crescer/medico && npm run format:check -w @crescer/familia",
     "test:e2e": "npm run build:api && npm run test:e2e -w @crescer/medico"
   }
 }
