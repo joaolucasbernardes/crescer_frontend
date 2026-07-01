@@ -1,25 +1,33 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import GrowthChart from '@/components/GrowthChart.vue'
-import VaccinePanel from '@/components/VaccinePanel.vue'
 import {
   createMeasurement,
+  deleteMeasurement,
   getGrowthReference,
   getMeasurementSeries,
-  getVaccineStatus,
-  recordVaccine,
+  listMeasurements,
+  updateMeasurement,
 } from '@/services/patients'
-import { useAuthStore } from '@/stores/auth'
-import type { DoseStatusLine, GrowthCurve, Measurement, MeasurementType } from '@/types/api'
+import type { GrowthCurve, Measurement, MeasurementType } from '@/types/api'
+import {
+  TrendingUp,
+  Plus,
+  Ruler,
+  Weight,
+  Activity,
+  ClipboardList,
+  Pencil,
+  Trash2,
+} from 'lucide-vue-next'
 
 const props = defineProps<{ patientId: string }>()
-const auth = useAuthStore()
 
 const weight = ref<Measurement[]>([])
 const height = ref<Measurement[]>([])
 const weightCurve = ref<GrowthCurve | null>(null)
 const heightCurve = ref<GrowthCurve | null>(null)
-const vaccines = ref<DoseStatusLine[]>([])
+const allMeasures = ref<Measurement[]>([])
 const loading = ref(true)
 const error = ref('')
 const today = new Date().toISOString().slice(0, 10)
@@ -30,39 +38,104 @@ const curveLabels: Record<MeasurementType, string> = {
   HEAD_CIRCUMFERENCE: 'Perímetro cefálico (cm)',
 }
 
+const measureUnit: Record<MeasurementType, string> = {
+  WEIGHT: 'kg',
+  HEIGHT: 'cm',
+  HEAD_CIRCUMFERENCE: 'cm',
+}
+
+const measureTint: Record<MeasurementType, string> = {
+  WEIGHT: 'bg-sky-soft text-primary-strong',
+  HEIGHT: 'bg-mint-soft text-primary-strong',
+  HEAD_CIRCUMFERENCE: 'bg-lavender-soft text-primary-strong',
+}
+
+function formatMeasureDate(dateStr: string): string {
+  const [y, m, d] = dateStr.split('-').map(Number)
+  return new Date(y, m - 1, d).toLocaleDateString('pt-BR', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  })
+}
+
+const curveIcons: Record<MeasurementType, typeof Weight> = {
+  WEIGHT: Weight,
+  HEIGHT: Ruler,
+  HEAD_CIRCUMFERENCE: Activity,
+}
+
+// Última medida da série (maior idade) para os tiles de resumo.
+function latest(series: Measurement[]): Measurement | null {
+  if (!series.length) return null
+  return series.reduce((a, b) => (b.ageDays >= a.ageDays ? b : a))
+}
+
+const summaryTiles = computed(() => {
+  const w = latest(weight.value)
+  const h = latest(height.value)
+  const hc = latest(allMeasures.value.filter((m) => m.type === 'HEAD_CIRCUMFERENCE'))
+
+  const percentile = (m: Measurement | null) =>
+    m?.percentile != null ? `P${Math.round(m.percentile)}` : '—'
+
+  return [
+    {
+      label: 'Peso atual',
+      value: w ? `${w.value} kg` : '—',
+      sub: percentile(w),
+      icon: Weight,
+      tint: 'tint-blue',
+    },
+    {
+      label: 'Estatura atual',
+      value: h ? `${h.value} cm` : '—',
+      sub: percentile(h),
+      icon: Ruler,
+      tint: 'tint-mint',
+    },
+    {
+      label: 'Perímetro cefálico',
+      value: hc ? `${hc.value} cm` : '—',
+      sub: percentile(hc),
+      icon: Activity,
+      tint: 'tint-lavender',
+    },
+    {
+      label: 'Medidas registradas',
+      value: String(allMeasures.value.length),
+      sub: 'no prontuário',
+      icon: ClipboardList,
+      tint: 'tint-peach',
+    },
+  ]
+})
+
 const showMeasure = ref(false)
+const editingMeasureId = ref<string | null>(null)
+const confirmDeleteId = ref<string | null>(null)
 const measureForm = ref<{ type: MeasurementType; value: number | null; measuredOn: string }>({
   type: 'WEIGHT',
   value: null,
   measuredOn: today,
 })
 
-const showVaccine = ref(false)
-const vaccineForm = ref<{
-  vaccineCode: string
-  doseNumber: number
-  appliedOn: string
-  lot: string
-  manufacturer: string
-  applicator: string
-}>({ vaccineCode: '', doseNumber: 1, appliedOn: today, lot: '', manufacturer: '', applicator: '' })
-
 async function load() {
   loading.value = true
   error.value = ''
   try {
-    const [w, h, wc, hc, v] = await Promise.all([
+    const [w, h, wc, hc, all] = await Promise.all([
       getMeasurementSeries(props.patientId, 'WEIGHT'),
       getMeasurementSeries(props.patientId, 'HEIGHT'),
       getGrowthReference(props.patientId, 'WEIGHT'),
       getGrowthReference(props.patientId, 'HEIGHT'),
-      getVaccineStatus(props.patientId),
+      listMeasurements(props.patientId),
     ])
     weight.value = w
     height.value = h
     weightCurve.value = wc
     heightCurve.value = hc
-    vaccines.value = v
+    allMeasures.value = all
   } catch {
     error.value = 'Não foi possível carregar o resumo.'
   } finally {
@@ -70,44 +143,57 @@ async function load() {
   }
 }
 
-async function submitMeasure() {
-  if (measureForm.value.value == null) return
-  try {
-    await createMeasurement(props.patientId, {
-      type: measureForm.value.type,
-      value: measureForm.value.value,
-      measuredOn: measureForm.value.measuredOn,
-    })
-    measureForm.value = { type: 'WEIGHT', value: null, measuredOn: today }
+function resetMeasureForm() {
+  measureForm.value = { type: 'WEIGHT', value: null, measuredOn: today }
+  editingMeasureId.value = null
+}
+
+function toggleMeasureForm() {
+  if (showMeasure.value) {
     showMeasure.value = false
-    await load()
-  } catch {
-    error.value = 'Não foi possível registrar a medida.'
+    resetMeasureForm()
+  } else {
+    resetMeasureForm()
+    showMeasure.value = true
   }
 }
 
-async function submitVaccine() {
+// Abre o formulário já preenchido para corrigir uma medida lançada com erro.
+function startEditMeasure(m: Measurement) {
+  editingMeasureId.value = m.id
+  measureForm.value = { type: m.type, value: m.value, measuredOn: m.measuredOn }
+  confirmDeleteId.value = null
+  showMeasure.value = true
+}
+
+async function submitMeasure() {
+  if (measureForm.value.value == null) return
+  const payload = {
+    type: measureForm.value.type,
+    value: measureForm.value.value,
+    measuredOn: measureForm.value.measuredOn,
+  }
   try {
-    await recordVaccine(props.patientId, {
-      vaccineCode: vaccineForm.value.vaccineCode,
-      doseNumber: vaccineForm.value.doseNumber,
-      appliedOn: vaccineForm.value.appliedOn,
-      lot: vaccineForm.value.lot || undefined,
-      manufacturer: vaccineForm.value.manufacturer || undefined,
-      applicator: vaccineForm.value.applicator || undefined,
-    })
-    vaccineForm.value = {
-      vaccineCode: '',
-      doseNumber: 1,
-      appliedOn: today,
-      lot: '',
-      manufacturer: '',
-      applicator: '',
+    if (editingMeasureId.value) {
+      await updateMeasurement(props.patientId, editingMeasureId.value, payload)
+    } else {
+      await createMeasurement(props.patientId, payload)
     }
-    showVaccine.value = false
+    showMeasure.value = false
+    resetMeasureForm()
     await load()
   } catch {
-    error.value = 'Não foi possível registrar a dose.'
+    error.value = 'Não foi possível salvar a medida.'
+  }
+}
+
+async function removeMeasure(id: string) {
+  try {
+    await deleteMeasurement(props.patientId, id)
+    confirmDeleteId.value = null
+    await load()
+  } catch {
+    error.value = 'Não foi possível excluir a medida.'
   }
 }
 
@@ -115,84 +201,128 @@ onMounted(load)
 </script>
 
 <template>
-  <div class="space-y-8">
-    <p v-if="loading" class="text-muted">Carregando…</p>
-    <p v-else-if="error" class="rounded-control bg-danger/15 px-3 py-2 text-sm text-ink">
+  <div class="space-y-10">
+    <!-- Loading -->
+    <div v-if="loading" class="flex flex-col items-center gap-3 py-16">
+      <div class="h-8 w-8 rounded-full border-2 border-primary border-t-transparent animate-spin" />
+      <p class="text-sm text-muted">Carregando resumo…</p>
+    </div>
+
+    <div
+      v-else-if="error"
+      class="rounded-card border border-danger/20 bg-danger/8 px-5 py-4 text-sm text-ink"
+    >
       {{ error }}
-    </p>
+    </div>
 
     <template v-else>
-      <div>
-        <div class="mb-3 flex items-center justify-between">
-          <h2 class="font-display text-lg font-medium text-ink">Curvas de crescimento</h2>
-          <button
-            class="rounded-control border border-line px-3 py-1.5 text-sm text-primary-strong hover:border-primary"
-            @click="showMeasure = !showMeasure"
-          >
+      <!-- Tiles de resumo -->
+      <div class="grid grid-cols-2 gap-3 sm:grid-cols-4 animate-slide-up">
+        <div v-for="t in summaryTiles" :key="t.label" class="stat-tile" :class="t.tint">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-medium text-muted">{{ t.label }}</span>
+            <span
+              class="flex h-7 w-7 items-center justify-center rounded-lg bg-white/70 text-primary-strong"
+            >
+              <component :is="t.icon" :size="14" />
+            </span>
+          </div>
+          <p class="nums-tabular mt-2 font-display text-xl font-semibold text-ink">{{ t.value }}</p>
+          <p class="text-xs text-muted">{{ t.sub }}</p>
+        </div>
+      </div>
+
+      <!-- Curvas de crescimento -->
+      <section class="animate-slide-up stagger-1">
+        <div class="mb-4 flex items-center justify-between">
+          <div class="flex items-center gap-2.5">
+            <span class="section-icon tint-mint text-primary-strong">
+              <TrendingUp :size="16" />
+            </span>
+            <h2 class="font-display text-lg font-semibold text-ink">Curvas de crescimento</h2>
+          </div>
+          <button class="btn-ghost" @click="toggleMeasureForm">
+            <Plus v-if="!showMeasure" :size="14" />
             {{ showMeasure ? 'Cancelar' : 'Registrar medida' }}
           </button>
         </div>
 
-        <form
-          v-if="showMeasure"
-          class="mb-4 grid gap-3 rounded-card border border-line bg-surface p-4 shadow-soft sm:grid-cols-3"
-          @submit.prevent="submitMeasure"
-        >
-          <div>
-            <label class="mb-1 block text-sm text-muted" for="mtype">Medida</label>
-            <select
-              id="mtype"
-              v-model="measureForm.type"
-              class="w-full rounded-control border border-line px-3 py-2 focus:border-primary-strong focus:outline-none"
-            >
-              <option value="WEIGHT">Peso (kg)</option>
-              <option value="HEIGHT">Estatura (cm)</option>
-              <option value="HEAD_CIRCUMFERENCE">Perímetro cefálico (cm)</option>
-            </select>
-          </div>
-          <div>
-            <label class="mb-1 block text-sm text-muted" for="mvalue">Valor</label>
-            <input
-              id="mvalue"
-              v-model.number="measureForm.value"
-              type="number"
-              step="0.01"
-              min="0.01"
-              required
-              class="nums-tabular w-full rounded-control border border-line px-3 py-2 focus:border-primary-strong focus:outline-none"
-            />
-          </div>
-          <div>
-            <label class="mb-1 block text-sm text-muted" for="mdate">Medido em</label>
-            <input
-              id="mdate"
-              v-model="measureForm.measuredOn"
-              type="date"
-              :max="today"
-              required
-              class="w-full rounded-control border border-line px-3 py-2 focus:border-primary-strong focus:outline-none"
-            />
-          </div>
-          <div class="sm:col-span-3">
-            <button
-              class="rounded-control bg-primary-strong px-4 py-2 text-sm font-medium text-white"
-            >
-              Salvar medida
-            </button>
-          </div>
-        </form>
+        <!-- Form de medida (registro e correção) -->
+        <div v-if="showMeasure" class="mb-6 animate-slide-down">
+          <form class="surface-card p-5" @submit.prevent="submitMeasure">
+            <h3 class="mb-4 text-sm font-semibold text-ink">
+              {{ editingMeasureId ? 'Corrigir medida' : 'Registrar medida' }}
+            </h3>
+            <div class="grid gap-4 sm:grid-cols-3">
+              <div>
+                <label class="mb-1.5 block text-sm font-medium text-muted" for="mtype"
+                  >Medida</label
+                >
+                <select
+                  id="mtype"
+                  v-model="measureForm.type"
+                  class="w-full rounded-control border border-line bg-surface px-3 py-2.5 transition-smooth focus:border-primary-strong focus:outline-none"
+                >
+                  <option value="WEIGHT">Peso (kg)</option>
+                  <option value="HEIGHT">Estatura (cm)</option>
+                  <option value="HEAD_CIRCUMFERENCE">Perímetro cefálico (cm)</option>
+                </select>
+              </div>
+              <div>
+                <label class="mb-1.5 block text-sm font-medium text-muted" for="mvalue"
+                  >Valor</label
+                >
+                <input
+                  id="mvalue"
+                  v-model.number="measureForm.value"
+                  type="number"
+                  step="0.01"
+                  min="0.01"
+                  required
+                  class="nums-tabular w-full rounded-control border border-line bg-surface px-3 py-2.5 transition-smooth focus:border-primary-strong focus:outline-none"
+                />
+              </div>
+              <div>
+                <label class="mb-1.5 block text-sm font-medium text-muted" for="mdate"
+                  >Medido em</label
+                >
+                <input
+                  id="mdate"
+                  v-model="measureForm.measuredOn"
+                  type="date"
+                  :max="today"
+                  required
+                  class="w-full rounded-control border border-line bg-surface px-3 py-2.5 transition-smooth focus:border-primary-strong focus:outline-none"
+                />
+              </div>
+            </div>
+            <div class="mt-4 flex items-center gap-3">
+              <button class="btn-primary">
+                {{ editingMeasureId ? 'Salvar correção' : 'Salvar medida' }}
+              </button>
+              <button type="button" class="btn-ghost" @click="toggleMeasureForm">Cancelar</button>
+            </div>
+          </form>
+        </div>
 
+        <!-- Gráficos lado a lado -->
         <div class="grid gap-6 md:grid-cols-2">
-          <div class="rounded-card border border-line bg-surface p-4 shadow-soft">
-            <h3 class="mb-2 text-sm font-medium text-muted">{{ curveLabels.WEIGHT }}</h3>
+          <div class="surface-card p-5 hover-lift">
+            <div class="mb-3 flex items-center gap-2">
+              <component :is="curveIcons.WEIGHT" :size="14" class="text-primary-strong" />
+              <h3 class="text-sm font-semibold text-ink">{{ curveLabels.WEIGHT }}</h3>
+            </div>
             <GrowthChart
               :measurements="weight"
               :reference="weightCurve"
               :label="curveLabels.WEIGHT"
             />
           </div>
-          <div class="rounded-card border border-line bg-surface p-4 shadow-soft">
-            <h3 class="mb-2 text-sm font-medium text-muted">{{ curveLabels.HEIGHT }}</h3>
+          <div class="surface-card p-5 hover-lift">
+            <div class="mb-3 flex items-center gap-2">
+              <component :is="curveIcons.HEIGHT" :size="14" class="text-primary-strong" />
+              <h3 class="text-sm font-semibold text-ink">{{ curveLabels.HEIGHT }}</h3>
+            </div>
             <GrowthChart
               :measurements="height"
               :reference="heightCurve"
@@ -200,91 +330,77 @@ onMounted(load)
             />
           </div>
         </div>
-      </div>
 
-      <div>
-        <div class="mb-3 flex items-center justify-between">
-          <h2 class="font-display text-lg font-medium text-ink">Situação vacinal</h2>
-          <button
-            v-if="auth.isDoctor"
-            class="rounded-control border border-line px-3 py-1.5 text-sm text-primary-strong hover:border-primary"
-            @click="showVaccine = !showVaccine"
-          >
-            {{ showVaccine ? 'Cancelar' : 'Registrar dose' }}
-          </button>
-        </div>
-
-        <form
-          v-if="showVaccine"
-          class="mb-4 grid gap-3 rounded-card border border-line bg-surface p-4 shadow-soft sm:grid-cols-3"
-          @submit.prevent="submitVaccine"
-        >
-          <div>
-            <label class="mb-1 block text-sm text-muted" for="vcode">Código da vacina</label>
-            <input
-              id="vcode"
-              v-model="vaccineForm.vaccineCode"
-              required
-              class="w-full rounded-control border border-line px-3 py-2 focus:border-primary-strong focus:outline-none"
-            />
-          </div>
-          <div>
-            <label class="mb-1 block text-sm text-muted" for="vdose">Dose</label>
-            <input
-              id="vdose"
-              v-model.number="vaccineForm.doseNumber"
-              type="number"
-              min="1"
-              required
-              class="nums-tabular w-full rounded-control border border-line px-3 py-2 focus:border-primary-strong focus:outline-none"
-            />
-          </div>
-          <div>
-            <label class="mb-1 block text-sm text-muted" for="vdate">Aplicada em</label>
-            <input
-              id="vdate"
-              v-model="vaccineForm.appliedOn"
-              type="date"
-              :max="today"
-              required
-              class="w-full rounded-control border border-line px-3 py-2 focus:border-primary-strong focus:outline-none"
-            />
-          </div>
-          <div>
-            <label class="mb-1 block text-sm text-muted" for="vlot">Lote</label>
-            <input
-              id="vlot"
-              v-model="vaccineForm.lot"
-              class="w-full rounded-control border border-line px-3 py-2 focus:border-primary-strong focus:outline-none"
-            />
-          </div>
-          <div>
-            <label class="mb-1 block text-sm text-muted" for="vmanu">Fabricante</label>
-            <input
-              id="vmanu"
-              v-model="vaccineForm.manufacturer"
-              class="w-full rounded-control border border-line px-3 py-2 focus:border-primary-strong focus:outline-none"
-            />
-          </div>
-          <div>
-            <label class="mb-1 block text-sm text-muted" for="vapp">Aplicador</label>
-            <input
-              id="vapp"
-              v-model="vaccineForm.applicator"
-              class="w-full rounded-control border border-line px-3 py-2 focus:border-primary-strong focus:outline-none"
-            />
-          </div>
-          <div class="sm:col-span-3">
-            <button
-              class="rounded-control bg-primary-strong px-4 py-2 text-sm font-medium text-white"
+        <!-- Medidas registradas: permite corrigir um erro de digitação (ex.: 2500 → 25). -->
+        <div v-if="allMeasures.length" class="mt-6">
+          <h3 class="mb-3 text-sm font-semibold text-ink">Medidas registradas</h3>
+          <ul class="space-y-2">
+            <li
+              v-for="m in allMeasures"
+              :key="m.id"
+              class="flex flex-wrap items-center gap-x-3 gap-y-2 surface-card px-4 py-3"
             >
-              Salvar dose
-            </button>
-          </div>
-        </form>
+              <span class="badge" :class="measureTint[m.type]">{{ curveLabels[m.type] }}</span>
+              <span class="nums-tabular font-semibold text-ink">
+                {{ m.value }} {{ measureUnit[m.type] }}
+              </span>
+              <span
+                v-if="m.percentile != null"
+                class="badge nums-tabular bg-surface-muted text-muted"
+              >
+                P{{ Math.round(m.percentile) }}
+              </span>
+              <span class="nums-tabular text-sm text-muted">
+                {{ formatMeasureDate(m.measuredOn) }}
+              </span>
+              <span
+                v-if="m.origin === 'REPORTED_BY_GUARDIAN'"
+                class="badge bg-butter-soft text-primary-strong"
+              >
+                informado pelo responsável
+              </span>
 
-        <VaccinePanel :doses="vaccines" />
-      </div>
+              <div class="ml-auto flex items-center gap-1">
+                <template v-if="confirmDeleteId === m.id">
+                  <span class="text-sm text-muted">Excluir esta medida?</span>
+                  <button
+                    type="button"
+                    class="rounded-control px-2.5 py-1.5 text-sm font-medium text-danger transition-smooth hover:bg-danger-soft"
+                    @click="removeMeasure(m.id)"
+                  >
+                    Confirmar
+                  </button>
+                  <button
+                    type="button"
+                    class="rounded-control px-2.5 py-1.5 text-sm text-muted transition-smooth hover:bg-line/60"
+                    @click="confirmDeleteId = null"
+                  >
+                    Cancelar
+                  </button>
+                </template>
+                <template v-else>
+                  <button
+                    type="button"
+                    class="flex items-center gap-1 rounded-control px-2.5 py-1.5 text-sm font-medium text-primary-strong transition-smooth hover:bg-sky-soft"
+                    @click="startEditMeasure(m)"
+                  >
+                    <Pencil :size="13" />
+                    <span class="hidden sm:inline">Corrigir</span>
+                  </button>
+                  <button
+                    type="button"
+                    class="flex items-center gap-1 rounded-control px-2.5 py-1.5 text-sm text-muted transition-smooth hover:bg-danger-soft hover:text-danger"
+                    @click="confirmDeleteId = m.id"
+                  >
+                    <Trash2 :size="13" />
+                    <span class="hidden sm:inline">Excluir</span>
+                  </button>
+                </template>
+              </div>
+            </li>
+          </ul>
+        </div>
+      </section>
     </template>
   </div>
 </template>

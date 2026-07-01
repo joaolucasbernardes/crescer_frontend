@@ -9,13 +9,20 @@ import type {
   MeasurementType,
   PagedResponse,
   Patient,
+  PrimaryGuardianInput,
   RecordVaccineInput,
 } from '@/types/api'
 
-export interface CreatePatientInput {
+// Dados demográficos da criança. O cadastro exige também o responsável (ver CreatePatientInput).
+export interface UpdatePatientInput {
   fullName: string
   birthDate: string
   sex: BiologicalSex
+}
+
+export interface CreatePatientInput extends UpdatePatientInput {
+  // Responsável obrigatório: o backend cria criança + responsável + consentimento numa transação.
+  guardian: PrimaryGuardianInput
 }
 
 export async function listPatients(page = 0, size = 20): Promise<PagedResponse<Patient>> {
@@ -33,6 +40,23 @@ export async function createPatient(input: CreatePatientInput): Promise<Patient>
   return data
 }
 
+// Correção do cadastro: dado demográfico não é registro clínico assinado, então é editável.
+export async function updatePatient(id: string, input: UpdatePatientInput): Promise<Patient> {
+  const { data } = await api.put<Patient>(`/patients/${id}`, input)
+  return data
+}
+
+// Arquivar não apaga: o prontuário é preservado por guarda legal. Só o ADMIN executa (RN-18).
+export async function archivePatient(id: string, reason?: string): Promise<Patient> {
+  const { data } = await api.post<Patient>(`/patients/${id}/archive`, { reason })
+  return data
+}
+
+export async function restorePatient(id: string): Promise<Patient> {
+  const { data } = await api.post<Patient>(`/patients/${id}/restore`)
+  return data
+}
+
 export async function getMeasurementSeries(
   patientId: string,
   type: MeasurementType,
@@ -43,12 +67,35 @@ export async function getMeasurementSeries(
   return data
 }
 
+// Todas as medidas do paciente (mais recentes primeiro), para a lista de correção.
+export async function listMeasurements(patientId: string): Promise<Measurement[]> {
+  const { data } = await api.get<Measurement[]>(`/patients/${patientId}/measurements`)
+  return data
+}
+
 export async function createMeasurement(
   patientId: string,
   input: CreateMeasurementInput,
 ): Promise<Measurement> {
   const { data } = await api.post<Measurement>(`/patients/${patientId}/measurements`, input)
   return data
+}
+
+// Corrige uma medida lançada com erro (ex.: 2500 no lugar de 25); o backend recalcula a curva.
+export async function updateMeasurement(
+  patientId: string,
+  measurementId: string,
+  input: CreateMeasurementInput,
+): Promise<Measurement> {
+  const { data } = await api.put<Measurement>(
+    `/patients/${patientId}/measurements/${measurementId}`,
+    input,
+  )
+  return data
+}
+
+export async function deleteMeasurement(patientId: string, measurementId: string): Promise<void> {
+  await api.delete(`/patients/${patientId}/measurements/${measurementId}`)
 }
 
 /** Baixa a cópia completa dos dados do paciente em JSON (RN-17 / LGPD). */
@@ -88,4 +135,9 @@ export async function recordVaccine(
 ): Promise<AppliedVaccine> {
   const { data } = await api.post<AppliedVaccine>(`/patients/${patientId}/vaccines`, input)
   return data
+}
+
+// Exclui uma dose aplicada por engano (médico/admin); o backend recalcula a situação vacinal.
+export async function deleteAppliedVaccine(patientId: string, id: string): Promise<void> {
+  await api.delete(`/patients/${patientId}/vaccines/${id}`)
 }
