@@ -1,0 +1,289 @@
+<script setup lang="ts">
+import { computed, onMounted, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
+import { AxiosError } from 'axios'
+import type {
+  DoseStatus,
+  DoseStatusLine,
+  GrowthCurve,
+  Measurement,
+  MeasurementType,
+  MilestoneDomain,
+  MilestoneStatus,
+  MilestoneStatusLine,
+} from '@crescer/api'
+import {
+  fetchChildren,
+  fetchGrowthCurve,
+  fetchMeasurements,
+  fetchMilestones,
+  fetchVaccineStatus,
+} from '@/services/caderneta'
+import type { GuardianChild } from '@/types/guardian'
+import { ageLabel, formatDate } from '@/utils/format'
+import GrowthChart from '@/components/GrowthChart.vue'
+import { ArrowLeft, Syringe, TrendingUp, Sparkles, LoaderCircle } from 'lucide-vue-next'
+
+const props = defineProps<{ id: string }>()
+const router = useRouter()
+
+type Tab = 'vacinas' | 'crescimento' | 'desenvolvimento'
+const tab = ref<Tab>('vacinas')
+const tabs: { key: Tab; label: string; icon: typeof Syringe }[] = [
+  { key: 'vacinas', label: 'Vacinas', icon: Syringe },
+  { key: 'crescimento', label: 'Crescimento', icon: TrendingUp },
+  { key: 'desenvolvimento', label: 'Marcos', icon: Sparkles },
+]
+
+const child = ref<GuardianChild | null>(null)
+const vaccines = ref<DoseStatusLine[]>([])
+const milestones = ref<MilestoneStatusLine[]>([])
+const curve = ref<GrowthCurve | null>(null)
+const measurements = ref<Measurement[]>([])
+
+const loading = ref(true)
+const error = ref('')
+const growthLoading = ref(false)
+
+const growthType = ref<MeasurementType>('WEIGHT')
+const growthTypes: { key: MeasurementType; label: string }[] = [
+  { key: 'WEIGHT', label: 'Peso' },
+  { key: 'HEIGHT', label: 'Estatura' },
+  { key: 'HEAD_CIRCUMFERENCE', label: 'Perímetro cefálico' },
+]
+
+const doseStyle: Record<DoseStatus, { label: string; cls: string }> = {
+  APPLIED: { label: 'Aplicada', cls: 'bg-success-soft text-success' },
+  SCHEDULED: { label: 'Prevista', cls: 'bg-sky-soft text-primary-strong' },
+  DUE: { label: 'No prazo', cls: 'bg-warning-soft text-warning' },
+  OVERDUE: { label: 'Atrasada', cls: 'bg-danger-soft text-danger' },
+}
+
+const milestoneStyle: Record<MilestoneStatus, { label: string; cls: string }> = {
+  ACHIEVED: { label: 'Conquistado', cls: 'bg-success-soft text-success' },
+  ON_TRACK: { label: 'No caminho', cls: 'bg-sky-soft text-primary-strong' },
+  ATTENTION: { label: 'Vale atenção', cls: 'bg-warning-soft text-warning' },
+}
+
+const domainLabel: Record<MilestoneDomain, string> = {
+  MOTOR: 'Motor',
+  LANGUAGE: 'Linguagem',
+  SOCIAL: 'Social',
+  COGNITIVE: 'Cognitivo',
+}
+
+const vaccineSummary = computed(() => {
+  const overdue = vaccines.value.filter((v) => v.status === 'OVERDUE').length
+  const applied = vaccines.value.filter((v) => v.status === 'APPLIED').length
+  return { overdue, applied, total: vaccines.value.length }
+})
+
+function messageFrom(e: unknown): string {
+  const err = e as AxiosError
+  if (err.response?.status === 404) return 'Criança não encontrada.'
+  if (err.response?.status === 401) return 'Sua sessão expirou. Entre novamente.'
+  return 'Não foi possível carregar a caderneta. Verifique a conexão e tente de novo.'
+}
+
+async function load() {
+  loading.value = true
+  error.value = ''
+  try {
+    const [children, vax, marcos] = await Promise.all([
+      fetchChildren(),
+      fetchVaccineStatus(props.id),
+      fetchMilestones(props.id),
+    ])
+    child.value = children.find((c) => c.id === props.id) ?? null
+    if (!child.value) {
+      error.value = 'Criança não encontrada.'
+      return
+    }
+    vaccines.value = vax
+    milestones.value = marcos
+    await loadGrowth()
+  } catch (e) {
+    error.value = messageFrom(e)
+  } finally {
+    loading.value = false
+  }
+}
+
+async function loadGrowth() {
+  growthLoading.value = true
+  try {
+    const [c, m] = await Promise.all([
+      fetchGrowthCurve(props.id, growthType.value),
+      fetchMeasurements(props.id, growthType.value),
+    ])
+    curve.value = c
+    measurements.value = m
+  } catch {
+    curve.value = null
+  } finally {
+    growthLoading.value = false
+  }
+}
+
+watch(growthType, loadGrowth)
+onMounted(load)
+</script>
+
+<template>
+  <div class="mx-auto min-h-svh w-full max-w-lg px-5 pb-16 pt-6">
+    <!-- Cabeçalho -->
+    <header class="flex items-center gap-3">
+      <button
+        class="flex h-10 w-10 items-center justify-center rounded-control border border-line bg-surface text-primary-strong transition-smooth hover:bg-sky-soft"
+        type="button"
+        aria-label="Voltar"
+        @click="router.back()"
+      >
+        <ArrowLeft class="h-5 w-5" />
+      </button>
+      <div class="min-w-0">
+        <h1 class="truncate font-display text-xl font-semibold text-primary-strong">
+          {{ child?.fullName ?? 'Caderneta' }}
+        </h1>
+        <p v-if="child" class="text-sm text-muted">{{ ageLabel(child.birthDate) }}</p>
+      </div>
+    </header>
+
+    <!-- Carregando (primeira carga) -->
+    <div v-if="loading" class="mt-10 flex flex-col items-center text-muted">
+      <LoaderCircle class="h-7 w-7 animate-spin text-primary" />
+      <p class="mt-3 text-sm">Carregando a caderneta…</p>
+    </div>
+
+    <!-- Erro -->
+    <div v-else-if="error" class="surface-card mt-6 p-6 text-center">
+      <p class="text-sm text-ink">{{ error }}</p>
+      <button class="btn-ghost mt-4" type="button" @click="load">Tentar de novo</button>
+    </div>
+
+    <template v-else>
+      <!-- Abas -->
+      <nav class="mt-6 flex gap-1 rounded-control bg-surface-muted p-1" role="tablist">
+        <button
+          v-for="t in tabs"
+          :key="t.key"
+          type="button"
+          role="tab"
+          :aria-selected="tab === t.key"
+          class="flex flex-1 items-center justify-center gap-1.5 rounded-[0.6rem] px-2 py-2 text-sm font-medium transition-smooth"
+          :class="tab === t.key ? 'bg-surface text-primary-strong shadow-soft' : 'text-muted'"
+          @click="tab = t.key"
+        >
+          <component :is="t.icon" class="h-4 w-4" />
+          <span>{{ t.label }}</span>
+        </button>
+      </nav>
+
+      <!-- Vacinas -->
+      <section v-if="tab === 'vacinas'" class="mt-5 animate-fade-in">
+        <div class="flex gap-3">
+          <div class="stat-tile flex-1 tint-peach">
+            <p class="text-2xl font-semibold text-ink nums-tabular">{{ vaccineSummary.applied }}</p>
+            <p class="text-xs text-muted">aplicadas</p>
+          </div>
+          <div class="stat-tile flex-1" :class="vaccineSummary.overdue ? 'tint-rose' : 'tint-mint'">
+            <p class="text-2xl font-semibold text-ink nums-tabular">{{ vaccineSummary.overdue }}</p>
+            <p class="text-xs text-muted">atrasadas</p>
+          </div>
+        </div>
+
+        <ul v-if="vaccines.length" class="mt-4 space-y-2">
+          <li
+            v-for="v in vaccines"
+            :key="`${v.vaccineCode}-${v.doseNumber}`"
+            class="surface-card flex items-center justify-between gap-3 p-3.5"
+          >
+            <div class="min-w-0">
+              <p class="truncate font-medium text-ink">
+                {{ v.vaccineName }} <span class="text-muted">· dose {{ v.doseNumber }}</span>
+              </p>
+              <p class="text-xs text-muted nums-tabular">
+                {{
+                  v.status === 'APPLIED'
+                    ? 'aplicada em ' + formatDate(v.appliedOn)
+                    : 'prevista para ' + formatDate(v.dueDate)
+                }}
+              </p>
+            </div>
+            <span class="badge shrink-0" :class="doseStyle[v.status].cls">
+              {{ doseStyle[v.status].label }}
+            </span>
+          </li>
+        </ul>
+        <p v-else class="surface-card mt-4 p-6 text-center text-sm text-muted">
+          Ainda não há vacinas no calendário desta criança.
+        </p>
+      </section>
+
+      <!-- Crescimento -->
+      <section v-else-if="tab === 'crescimento'" class="mt-5 animate-fade-in">
+        <div class="flex gap-1 rounded-control bg-surface-muted p-1">
+          <button
+            v-for="g in growthTypes"
+            :key="g.key"
+            type="button"
+            class="flex-1 rounded-[0.6rem] px-2 py-1.5 text-xs font-medium transition-smooth"
+            :class="
+              growthType === g.key ? 'bg-surface text-primary-strong shadow-soft' : 'text-muted'
+            "
+            @click="growthType = g.key"
+          >
+            {{ g.label }}
+          </button>
+        </div>
+
+        <div class="surface-card mt-4 p-4">
+          <div v-if="growthLoading" class="flex h-72 items-center justify-center text-muted">
+            <LoaderCircle class="h-6 w-6 animate-spin text-primary" />
+          </div>
+          <GrowthChart v-else-if="curve" :curve="curve" :measurements="measurements" />
+          <p v-else class="py-16 text-center text-sm text-muted">
+            Não foi possível montar a curva agora.
+          </p>
+        </div>
+
+        <p class="mt-3 px-1 text-xs text-muted">
+          As linhas são a referência da OMS (percentis 3 a 97). Os pontos são as medidas do seu
+          filho registradas pelo pediatra.
+        </p>
+      </section>
+
+      <!-- Desenvolvimento -->
+      <section v-else class="mt-5 animate-fade-in">
+        <ul v-if="milestones.length" class="space-y-2">
+          <li
+            v-for="m in milestones"
+            :key="m.code"
+            class="surface-card flex items-center justify-between gap-3 p-3.5"
+          >
+            <div class="min-w-0">
+              <p class="truncate font-medium text-ink">{{ m.description }}</p>
+              <p class="text-xs text-muted">
+                {{ domainLabel[m.domain] }}
+                <template v-if="m.achievedOn"
+                  >· conquistado em {{ formatDate(m.achievedOn) }}</template
+                >
+              </p>
+            </div>
+            <span class="badge shrink-0" :class="milestoneStyle[m.status].cls">
+              {{ milestoneStyle[m.status].label }}
+            </span>
+          </li>
+        </ul>
+        <p v-else class="surface-card p-6 text-center text-sm text-muted">
+          Ainda não há marcos para acompanhar nesta idade.
+        </p>
+
+        <p class="mt-3 px-1 text-xs text-muted">
+          Cada criança tem seu ritmo. "Vale atenção" é só um lembrete para conversar com o pediatra
+          — não é um diagnóstico.
+        </p>
+      </section>
+    </template>
+  </div>
+</template>
