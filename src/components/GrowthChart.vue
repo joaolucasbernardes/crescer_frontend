@@ -12,6 +12,7 @@ import {
   type ChartOptions,
 } from 'chart.js'
 import type { GrowthCurve, Measurement } from '@/types/api'
+import { LineChart } from 'lucide-vue-next'
 
 ChartJS.register(LineElement, PointElement, LinearScale, Tooltip, Legend)
 
@@ -58,7 +59,11 @@ const chartData = computed<ChartData<'line'>>(() => {
     backgroundColor: '#8FB4E3',
     borderWidth: 2.5,
     tension: 0.35,
-    pointRadius: 4,
+    pointRadius: 5,
+    pointBackgroundColor: '#34618E',
+    pointBorderColor: '#ffffff',
+    pointBorderWidth: 2,
+    pointHoverRadius: 7,
   }
 
   return { datasets: [...referenceLines, patientLine] }
@@ -67,18 +72,59 @@ const chartData = computed<ChartData<'line'>>(() => {
 const options = computed<ChartOptions<'line'>>(() => ({
   responsive: true,
   maintainAspectRatio: false,
-  animation: prefersReducedMotion ? false : { duration: 800 },
+  animation: prefersReducedMotion ? false : { duration: 1000, easing: 'easeOutQuart' },
   plugins: {
-    legend: { display: true, labels: { boxWidth: 12, font: { size: 10 } } },
-    tooltip: { callbacks: { title: (items) => `${(items[0]?.parsed.x ?? 0).toFixed(1)} meses` } },
+    legend: {
+      display: true,
+      labels: {
+        boxWidth: 12,
+        font: { size: 10, family: "'Hanken Grotesk', sans-serif" },
+        padding: 12,
+        usePointStyle: true,
+        pointStyle: 'circle',
+      },
+    },
+    tooltip: {
+      backgroundColor: 'rgba(46, 51, 56, 0.92)',
+      titleFont: { size: 12, family: "'Hanken Grotesk', sans-serif" },
+      bodyFont: { size: 11, family: "'Hanken Grotesk', sans-serif" },
+      padding: 10,
+      cornerRadius: 8,
+      callbacks: {
+        title: (items) => `${(items[0]?.parsed.x ?? 0).toFixed(1)} meses`,
+      },
+    },
   },
   scales: {
     x: {
       type: 'linear',
-      title: { display: true, text: 'Idade (meses)' },
-      ticks: { precision: 0 },
+      title: {
+        display: true,
+        text: 'Idade (meses)',
+        font: { size: 11, family: "'Hanken Grotesk', sans-serif" },
+        color: '#6B7280',
+      },
+      ticks: {
+        precision: 0,
+        color: '#6B7280',
+        font: { size: 10 },
+      },
+      grid: { color: 'rgba(231, 235, 240, 0.5)' },
     },
-    y: { beginAtZero: false, title: { display: true, text: props.label } },
+    y: {
+      beginAtZero: false,
+      title: {
+        display: true,
+        text: props.label,
+        font: { size: 11, family: "'Hanken Grotesk', sans-serif" },
+        color: '#6B7280',
+      },
+      ticks: {
+        color: '#6B7280',
+        font: { size: 10 },
+      },
+      grid: { color: 'rgba(231, 235, 240, 0.5)' },
+    },
   },
 }))
 </script>
@@ -86,8 +132,11 @@ const options = computed<ChartOptions<'line'>>(() => ({
 <template>
   <div class="h-64">
     <Line v-if="hasData" :data="chartData" :options="options" />
-    <p v-else class="py-8 text-center text-sm text-muted">
-      Sem medidas registradas para esta curva.
-    </p>
+    <div v-else class="flex h-full flex-col items-center justify-center gap-2 text-center">
+      <div class="flex h-10 w-10 items-center justify-center rounded-2xl bg-line/60">
+        <LineChart :size="20" class="text-muted" />
+      </div>
+      <p class="text-sm text-muted">Sem medidas registradas para esta curva.</p>
+    </div>
   </div>
 </template>

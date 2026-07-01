@@ -12,3 +12,8 @@ export async function recordMilestone(
 ): Promise<void> {
   await api.post(`/patients/${patientId}/milestones`, input)
 }
+
+// Desmarca um marco (reverte um clique errado); o backend recalcula a situação.
+export async function unrecordMilestone(patientId: string, code: string): Promise<void> {
+  await api.delete(`/patients/${patientId}/milestones/${code}`)
+}

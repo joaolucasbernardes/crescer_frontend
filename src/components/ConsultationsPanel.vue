@@ -12,6 +12,18 @@ import {
 import { useAuthStore } from '@/stores/auth'
 import type { Consultation, ConsultationType, Evolution } from '@/types/api'
 import { formatDateTime } from '@/utils/format'
+import {
+  Stethoscope,
+  Thermometer,
+  Plus,
+  ChevronDown,
+  ChevronRight,
+  CheckCircle,
+  FileEdit,
+  PenLine,
+  Save,
+  FileText,
+} from 'lucide-vue-next'
 
 const props = defineProps<{ patientId: string }>()
 const auth = useAuthStore()
@@ -24,6 +36,16 @@ const showForm = ref(false)
 const typeLabel: Record<ConsultationType, string> = {
   PUERICULTURA: 'Puericultura',
   ACUTE: 'Queixa aguda',
+}
+
+const typeIcon: Record<ConsultationType, typeof Stethoscope> = {
+  PUERICULTURA: Stethoscope,
+  ACUTE: Thermometer,
+}
+
+const typeColor: Record<ConsultationType, string> = {
+  PUERICULTURA: 'bg-secondary/20 text-primary-strong',
+  ACUTE: 'bg-warning/20 text-ink',
 }
 
 const nowLocal = new Date(Date.now() - new Date().getTimezoneOffset() * 60000)
@@ -109,159 +131,245 @@ onMounted(load)
 
 <template>
   <div>
-    <div class="mb-3 flex items-center justify-between">
-      <h2 class="font-display text-lg font-medium text-ink">Prontuário</h2>
+    <!-- Header -->
+    <div class="mb-4 flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <div class="flex h-8 w-8 items-center justify-center rounded-control bg-primary/15">
+          <FileText :size="16" class="text-primary-strong" />
+        </div>
+        <h2 class="font-display text-lg font-semibold text-ink">Prontuário</h2>
+      </div>
       <button
-        class="rounded-control border border-line px-3 py-1.5 text-sm text-primary-strong hover:border-primary"
+        class="flex items-center gap-1.5 rounded-control border border-line px-3 py-2 text-sm font-medium text-primary-strong transition-smooth hover:border-primary hover:bg-primary/5"
         @click="showForm = !showForm"
       >
+        <Plus v-if="!showForm" :size="14" />
         {{ showForm ? 'Cancelar' : 'Nova consulta' }}
       </button>
     </div>
 
-    <form
-      v-if="showForm"
-      class="mb-4 grid gap-3 rounded-card border border-line bg-surface p-4 shadow-soft sm:grid-cols-2"
-      @submit.prevent="submit"
-    >
-      <div>
-        <label class="mb-1 block text-sm text-muted" for="ctype">Tipo</label>
-        <select
-          id="ctype"
-          v-model="form.type"
-          class="w-full rounded-control border border-line px-3 py-2 focus:border-primary-strong focus:outline-none"
-        >
-          <option value="PUERICULTURA">Puericultura</option>
-          <option value="ACUTE">Queixa aguda</option>
-        </select>
-      </div>
-      <div>
-        <label class="mb-1 block text-sm text-muted" for="coccurred">Data e hora</label>
-        <input
-          id="coccurred"
-          v-model="form.occurredAt"
-          type="datetime-local"
-          required
-          class="w-full rounded-control border border-line px-3 py-2 focus:border-primary-strong focus:outline-none"
-        />
-      </div>
-      <div class="sm:col-span-2">
-        <label class="mb-1 block text-sm text-muted" for="complaint">Queixa (opcional)</label>
-        <input
-          id="complaint"
-          v-model="form.chiefComplaint"
-          class="w-full rounded-control border border-line px-3 py-2 focus:border-primary-strong focus:outline-none"
-        />
-      </div>
-      <div class="sm:col-span-2">
-        <button class="rounded-control bg-primary-strong px-4 py-2 text-sm font-medium text-white">
-          Salvar consulta
-        </button>
-      </div>
-    </form>
-
-    <p v-if="loading" class="text-muted">Carregando…</p>
-    <p v-else-if="error" class="rounded-control bg-danger/15 px-3 py-2 text-sm text-ink">
-      {{ error }}
-    </p>
-    <p v-else-if="!consultations.length" class="text-muted">Nenhuma consulta registrada ainda.</p>
-
-    <ul v-else class="space-y-3">
-      <li
-        v-for="c in consultations"
-        :key="c.id"
-        class="rounded-card border border-line bg-surface shadow-soft"
+    <!-- Form nova consulta -->
+    <div v-if="showForm" class="mb-6 animate-slide-down">
+      <form
+        class="rounded-card border border-line bg-surface p-5 shadow-card"
+        @submit.prevent="submit"
       >
-        <button
-          class="flex w-full items-center justify-between px-4 py-3 text-left"
-          @click="toggle(c.id)"
-        >
-          <span>
-            <span class="font-medium text-ink">{{ typeLabel[c.type] }}</span>
-            <span v-if="c.chiefComplaint" class="text-muted"> · {{ c.chiefComplaint }}</span>
-          </span>
-          <span class="nums-tabular text-sm text-muted">{{ formatDateTime(c.occurredAt) }}</span>
-        </button>
-
-        <div v-if="expanded[c.id]" class="border-t border-line px-4 py-4">
-          <div
-            v-for="ev in evolutions[c.id] ?? []"
-            :key="ev.id"
-            class="mb-4 rounded-control border border-line p-3"
-          >
-            <div class="mb-2 flex items-center justify-between">
-              <span
-                class="rounded-full px-2.5 py-0.5 text-xs font-medium"
-                :class="ev.signed ? 'bg-success/25 text-ink' : 'bg-warning/30 text-ink'"
-              >
-                {{ ev.signed ? 'Assinada' : 'Rascunho' }}
-              </span>
-              <span v-if="ev.signed" class="nums-tabular text-xs text-muted">
-                {{ formatDateTime(ev.signedAt) }}
-              </span>
-            </div>
-
-            <!-- Assinada é imutável (RN-01/02): só leitura + adendos. -->
-            <p v-if="ev.signed" class="whitespace-pre-wrap text-sm text-ink">{{ ev.content }}</p>
-            <textarea
-              v-else
-              v-model="ev.content"
-              rows="4"
-              class="w-full rounded-control border border-line px-3 py-2 text-sm focus:border-primary-strong focus:outline-none"
+        <div class="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label class="mb-1.5 block text-sm font-medium text-muted" for="ctype">Tipo</label>
+            <select
+              id="ctype"
+              v-model="form.type"
+              class="w-full rounded-control border border-line bg-surface px-3 py-2.5 transition-smooth focus:border-primary-strong focus:outline-none"
+            >
+              <option value="PUERICULTURA">Puericultura</option>
+              <option value="ACUTE">Queixa aguda</option>
+            </select>
+          </div>
+          <div>
+            <label class="mb-1.5 block text-sm font-medium text-muted" for="coccurred"
+              >Data e hora</label
+            >
+            <input
+              id="coccurred"
+              v-model="form.occurredAt"
+              type="datetime-local"
+              required
+              class="w-full rounded-control border border-line bg-surface px-3 py-2.5 transition-smooth focus:border-primary-strong focus:outline-none"
             />
+          </div>
+          <div class="sm:col-span-2">
+            <label class="mb-1.5 block text-sm font-medium text-muted" for="complaint"
+              >Queixa (opcional)</label
+            >
+            <input
+              id="complaint"
+              v-model="form.chiefComplaint"
+              placeholder="Motivo principal da consulta"
+              class="w-full rounded-control border border-line bg-surface px-3 py-2.5 transition-smooth focus:border-primary-strong focus:outline-none"
+            />
+          </div>
+        </div>
+        <div class="mt-4">
+          <button
+            class="gradient-primary hover-lift rounded-control px-5 py-2.5 text-sm font-medium text-white shadow-soft"
+          >
+            Salvar consulta
+          </button>
+        </div>
+      </form>
+    </div>
 
-            <div v-if="!ev.signed" class="mt-2 flex gap-2">
-              <button
-                class="rounded-control border border-line px-3 py-1.5 text-sm text-ink hover:border-primary"
-                @click="saveDraft(c.id, ev)"
+    <!-- Estados -->
+    <div v-if="loading" class="flex flex-col items-center gap-3 py-16">
+      <div class="h-8 w-8 rounded-full border-2 border-primary border-t-transparent animate-spin" />
+      <p class="text-sm text-muted">Carregando consultas…</p>
+    </div>
+
+    <div
+      v-else-if="error"
+      class="rounded-card border border-danger/20 bg-danger/8 px-5 py-4 text-sm text-ink"
+    >
+      {{ error }}
+    </div>
+
+    <div
+      v-else-if="!consultations.length"
+      class="flex flex-col items-center gap-3 py-12 text-center animate-fade-in"
+    >
+      <div class="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10">
+        <Stethoscope :size="22" class="text-primary-strong" />
+      </div>
+      <p class="text-sm text-muted">Nenhuma consulta registrada ainda.</p>
+    </div>
+
+    <!-- Lista de consultas com timeline -->
+    <ul v-else class="relative space-y-4">
+      <!-- Linha da timeline -->
+      <div class="absolute left-5 top-0 bottom-0 w-px bg-line" aria-hidden="true" />
+
+      <li
+        v-for="(c, i) in consultations"
+        :key="c.id"
+        class="relative pl-12 animate-slide-up"
+        :style="{ animationDelay: `${i * 0.05}s` }"
+      >
+        <!-- Dot da timeline -->
+        <div
+          class="absolute left-3.5 top-4 flex h-3.5 w-3.5 items-center justify-center rounded-full border-2 border-line bg-surface"
+        >
+          <div class="h-1.5 w-1.5 rounded-full bg-primary-strong" />
+        </div>
+
+        <div
+          class="rounded-card border border-line bg-surface shadow-soft transition-smooth hover:shadow-card"
+        >
+          <!-- Header da consulta -->
+          <button
+            class="flex w-full items-center justify-between px-5 py-4 text-left"
+            @click="toggle(c.id)"
+          >
+            <div class="flex items-center gap-3">
+              <span
+                class="flex h-8 w-8 shrink-0 items-center justify-center rounded-control"
+                :class="typeColor[c.type]"
               >
-                Salvar rascunho
-              </button>
-              <button
-                class="rounded-control bg-primary-strong px-3 py-1.5 text-sm font-medium text-white"
-                @click="sign(c.id, ev)"
-              >
-                Assinar
-              </button>
+                <component :is="typeIcon[c.type]" :size="14" />
+              </span>
+              <div>
+                <span class="font-medium text-ink">{{ typeLabel[c.type] }}</span>
+                <span v-if="c.chiefComplaint" class="ml-2 text-sm text-muted"
+                  >· {{ c.chiefComplaint }}</span
+                >
+              </div>
             </div>
+            <div class="flex items-center gap-2">
+              <span class="nums-tabular text-sm text-muted">{{
+                formatDateTime(c.occurredAt)
+              }}</span>
+              <component
+                :is="expanded[c.id] ? ChevronDown : ChevronRight"
+                :size="16"
+                class="text-muted transition-smooth"
+              />
+            </div>
+          </button>
 
-            <div v-if="ev.addenda.length" class="mt-3 space-y-2 border-t border-line pt-3">
-              <p class="text-xs font-medium text-muted">Adendos</p>
-              <div v-for="ad in ev.addenda" :key="ad.id" class="text-sm text-ink">
-                <span class="nums-tabular text-xs text-muted"
-                  >{{ formatDateTime(ad.createdAt) }} —
+          <!-- Evoluções -->
+          <div v-if="expanded[c.id]" class="border-t border-line px-5 py-5 animate-fade-in">
+            <div
+              v-for="ev in evolutions[c.id] ?? []"
+              :key="ev.id"
+              class="mb-5 rounded-card border border-line bg-app/50 p-4"
+            >
+              <div class="mb-3 flex items-center justify-between">
+                <span
+                  class="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium"
+                  :class="ev.signed ? 'bg-success/20 text-ink' : 'bg-warning/25 text-ink'"
+                >
+                  <component :is="ev.signed ? CheckCircle : FileEdit" :size="12" />
+                  {{ ev.signed ? 'Assinada' : 'Rascunho' }}
                 </span>
-                <span class="whitespace-pre-wrap">{{ ad.content }}</span>
+                <span v-if="ev.signed" class="nums-tabular text-xs text-muted">
+                  {{ formatDateTime(ev.signedAt) }}
+                </span>
+              </div>
+
+              <!-- Assinada é imutável (RN-01/02): só leitura + adendos. -->
+              <p v-if="ev.signed" class="whitespace-pre-wrap text-sm leading-relaxed text-ink">
+                {{ ev.content }}
+              </p>
+              <textarea
+                v-else
+                v-model="ev.content"
+                rows="4"
+                class="w-full rounded-control border border-line bg-surface px-3 py-2.5 text-sm leading-relaxed transition-smooth focus:border-primary-strong focus:outline-none"
+              />
+
+              <div v-if="!ev.signed" class="mt-3 flex gap-2">
+                <button
+                  class="flex items-center gap-1.5 rounded-control border border-line px-3 py-2 text-sm font-medium text-ink transition-smooth hover:border-primary hover:bg-primary/5"
+                  @click="saveDraft(c.id, ev)"
+                >
+                  <Save :size="13" />
+                  Salvar rascunho
+                </button>
+                <button
+                  class="flex items-center gap-1.5 gradient-primary rounded-control px-3 py-2 text-sm font-medium text-white shadow-soft"
+                  @click="sign(c.id, ev)"
+                >
+                  <PenLine :size="13" />
+                  Assinar
+                </button>
+              </div>
+
+              <!-- Adendos -->
+              <div v-if="ev.addenda.length" class="mt-4 space-y-2 border-t border-line pt-4">
+                <p class="text-xs font-semibold uppercase tracking-wide text-muted">Adendos</p>
+                <div
+                  v-for="ad in ev.addenda"
+                  :key="ad.id"
+                  class="rounded-control bg-highlight/10 px-3 py-2 text-sm text-ink"
+                >
+                  <span class="nums-tabular text-xs text-muted"
+                    >{{ formatDateTime(ad.createdAt) }} —
+                  </span>
+                  <span class="whitespace-pre-wrap">{{ ad.content }}</span>
+                </div>
+              </div>
+
+              <!-- Adicionar adendo -->
+              <div v-if="ev.signed" class="mt-4 flex gap-2">
+                <input
+                  v-model="addenda[ev.id]"
+                  placeholder="Adicionar adendo…"
+                  class="flex-1 rounded-control border border-line bg-surface px-3 py-2 text-sm transition-smooth focus:border-primary-strong focus:outline-none"
+                />
+                <button
+                  class="flex items-center gap-1.5 rounded-control border border-line px-3 py-2 text-sm font-medium text-ink transition-smooth hover:border-primary hover:bg-primary/5"
+                  @click="submitAddendum(c.id, ev)"
+                >
+                  <Plus :size="13" />
+                  Adendar
+                </button>
               </div>
             </div>
 
-            <div v-if="ev.signed" class="mt-3 flex gap-2">
+            <!-- Nova evolução -->
+            <div v-if="auth.isDoctor" class="flex gap-2">
               <input
-                v-model="addenda[ev.id]"
-                placeholder="Adicionar adendo…"
-                class="flex-1 rounded-control border border-line px-3 py-1.5 text-sm focus:border-primary-strong focus:outline-none"
+                v-model="drafts[c.id]"
+                placeholder="Nova evolução…"
+                class="flex-1 rounded-control border border-line bg-surface px-3 py-2.5 text-sm transition-smooth focus:border-primary-strong focus:outline-none"
               />
               <button
-                class="rounded-control border border-line px-3 py-1.5 text-sm text-ink hover:border-primary"
-                @click="submitAddendum(c.id, ev)"
+                class="flex items-center gap-1.5 gradient-primary rounded-control px-4 py-2.5 text-sm font-medium text-white shadow-soft"
+                @click="addEvolution(c.id)"
               >
-                Adendar
+                <Plus :size="14" />
+                Evolução
               </button>
             </div>
-          </div>
-
-          <div v-if="auth.isDoctor" class="flex gap-2">
-            <input
-              v-model="drafts[c.id]"
-              placeholder="Nova evolução…"
-              class="flex-1 rounded-control border border-line px-3 py-2 text-sm focus:border-primary-strong focus:outline-none"
-            />
-            <button
-              class="rounded-control bg-primary-strong px-4 py-2 text-sm font-medium text-white"
-              @click="addEvolution(c.id)"
-            >
-              Adicionar evolução
-            </button>
           </div>
         </div>
       </li>

@@ -27,3 +27,8 @@ export async function createPrescription(
   const { data } = await api.post<Prescription>(`/patients/${patientId}/prescriptions`, input)
   return data
 }
+
+// Exclui uma prescrição emitida por engano. Poder exclusivo do ADMIN (gate também no backend).
+export async function deletePrescription(patientId: string, id: string): Promise<void> {
+  await api.delete(`/patients/${patientId}/prescriptions/${id}`)
+}
