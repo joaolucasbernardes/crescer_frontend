@@ -9,6 +9,11 @@ export interface ApiClientConfig {
   storage: TokenStorage
   /** Reação quando a sessão expira e não há como renovar (ex.: redirecionar ao login). */
   onUnauthorized: () => void
+  /**
+   * Caminho de rotação do refresh token, relativo à baseURL. O médico usa "/auth/refresh"
+   * (padrão); o app da família autentica pelo próprio fluxo em "/guardian/auth/refresh".
+   */
+  refreshPath?: string
 }
 
 interface RetriableConfig extends InternalAxiosRequestConfig {
@@ -20,7 +25,7 @@ interface RetriableConfig extends InternalAxiosRequestConfig {
  * requisição e, em 401, tenta rotacionar o refresh token uma única vez antes de encerrar a sessão.
  */
 export function createApiClient(config: ApiClientConfig): AxiosInstance {
-  const { baseURL, storage, onUnauthorized } = config
+  const { baseURL, storage, onUnauthorized, refreshPath = '/auth/refresh' } = config
   const api = axios.create({ baseURL })
 
   api.interceptors.request.use((request) => {
@@ -42,7 +47,7 @@ export function createApiClient(config: ApiClientConfig): AxiosInstance {
         const refreshToken = storage.getRefreshToken()
         if (refreshToken) {
           try {
-            const { data } = await axios.post<TokenResponse>(`${baseURL}/auth/refresh`, {
+            const { data } = await axios.post<TokenResponse>(`${baseURL}${refreshPath}`, {
               refreshToken,
             })
             storage.setTokens(data)
