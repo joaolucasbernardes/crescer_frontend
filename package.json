@@ -1,47 +1,19 @@
 {
-  "name": "crescer-frontend",
-  "private": true,
+  "name": "crescer-web",
   "version": "0.0.0",
+  "private": true,
   "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
   "scripts": {
-    "dev": "vite",
-    "build": "vue-tsc -b && vite build",
-    "preview": "vite preview",
-    "test": "vitest run",
-    "test:watch": "vitest",
-    "test:e2e": "playwright test",
-    "lint": "eslint .",
-    "lint:fix": "eslint . --fix",
-    "format": "prettier --write src/",
-    "format:check": "prettier --check src/"
-  },
-  "dependencies": {
-    "axios": "^1.18.0",
-    "chart.js": "^4.5.1",
-    "lucide-vue-next": "^1.0.0",
-    "pinia": "^3.0.4",
-    "vue": "^3.5.34",
-    "vue-chartjs": "^5.3.3",
-    "vue-router": "^5.1.0"
-  },
-  "devDependencies": {
-    "@playwright/test": "^1.61.0",
-    "@tailwindcss/vite": "^4.3.1",
-    "@types/node": "^24.12.3",
-    "@vitejs/plugin-vue": "^6.0.6",
-    "@vue/eslint-config-prettier": "^10.2.0",
-    "@vue/eslint-config-typescript": "^14.8.0",
-    "@vue/test-utils": "^2.4.11",
-    "@vue/tsconfig": "^0.9.1",
-    "eslint": "^9.39.4",
-    "eslint-plugin-vue": "^10.9.2",
-    "jiti": "^2.7.0",
-    "jsdom": "^25.0.1",
-    "prettier": "^3.8.4",
-    "tailwindcss": "^4.3.1",
-    "typescript": "~6.0.2",
-    "vite": "^8.0.12",
-    "vitest": "^3.2.6",
-    "vue-tsc": "^3.2.8"
+    "build:api": "npm run build -w @crescer/api",
+    "build": "npm run build -w @crescer/api && npm run build -w @crescer/medico",
+    "test": "npm run build -w @crescer/api && npm run test -w @crescer/medico",
+    "dev": "npm run build -w @crescer/api && npm run dev -w @crescer/medico",
+    "lint": "npm run lint -w @crescer/medico",
+    "format:check": "npm run format:check -w @crescer/medico",
+    "test:e2e": "npm run build:api && npm run test:e2e -w @crescer/medico"
   }
 }

@@ -1,0 +1,23 @@
+# Não enviar artefatos e dependências para o contexto de build do Docker.
+**/node_modules
+**/dist
+**/dist-ssr
+**/.tsbuildinfo
+**/*.tsbuildinfo
+
+# Testes/artefatos locais
+**/test-results
+**/playwright-report
+**/blob-report
+**/playwright/.cache
+
+# Ambiente e segredos (nunca no contexto de build)
+**/.env
+**/.env.*
+!**/.env.example
+
+# Git e editor
+.git
+.github
+.vscode
+**/*.log
