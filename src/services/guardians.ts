@@ -19,6 +19,11 @@ export async function createGuardian(input: GuardianInput): Promise<Guardian> {
   return data
 }
 
+export async function updateGuardian(id: string, input: GuardianInput): Promise<Guardian> {
+  const { data } = await api.put<Guardian>(`/guardians/${id}`, input)
+  return data
+}
+
 export async function listGuardianLinks(patientId: string): Promise<GuardianLink[]> {
   const { data } = await api.get<GuardianLink[]>(`/patients/${patientId}/guardians`)
   return data
