@@ -11,4 +11,10 @@ export default defineConfig({
       '@': fileURLToPath(new URL('./src', import.meta.url)),
     },
   },
+  // Em dev, encaminha /api ao backend local (espelha o proxy do Nginx em produção).
+  server: {
+    proxy: {
+      '/api': 'http://localhost:8080',
+    },
+  },
 })
