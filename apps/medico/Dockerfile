@@ -9,16 +9,20 @@ WORKDIR /app
 
 ARG VITE_API_BASE_URL=/api/v1
 
-# Manifestos primeiro (melhor cache de camada): raiz + cada workspace.
+# Manifestos primeiro (melhor cache de camada): raiz + todos os workspaces (npm ci precisa de
+# cada package.json, mesmo os não usados nesta imagem, por conta do lockfile compartilhado).
 COPY package.json package-lock.json ./
 COPY packages/api-client/package.json packages/api-client/package.json
 COPY apps/medico/package.json apps/medico/package.json
+COPY apps/familia/package.json apps/familia/package.json
 RUN npm ci
 
-# Código e build: a lib compartilhada e, em seguida, o app do médico (npm run build da raiz).
+# Código e build: só a lib compartilhada e o app do médico (build escopado ao workspace, para
+# não exigir o código dos outros apps neste contexto).
 COPY packages/api-client packages/api-client
 COPY apps/medico apps/medico
-RUN VITE_API_BASE_URL=$VITE_API_BASE_URL npm run build
+RUN npm run build:api \
+    && VITE_API_BASE_URL=$VITE_API_BASE_URL npm run build -w @crescer/medico
 
 # ---------- Stage 2: serve (Nginx) ----------
 FROM nginx:1.27-alpine AS runtime
