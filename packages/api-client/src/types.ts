@@ -1,0 +1,394 @@
+// Tipos dos payloads da API (espelham os DTOs do backend). Compartilhados entre o painel do
+// médico e o app da família.
+
+export type BiologicalSex = 'MALE' | 'FEMALE'
+
+export type Role = 'ADMIN' | 'MEDICO' | 'SECRETARIA'
+
+export interface TokenResponse {
+  accessToken: string
+  refreshToken: string
+  tokenType: string
+  expiresIn: number
+}
+
+export type LoginStatus = 'AUTHENTICATED' | 'MFA_REQUIRED' | 'MFA_SETUP_REQUIRED'
+
+export interface LoginResponse {
+  status: LoginStatus
+  tokens?: TokenResponse
+  mfaSecret?: string
+  otpauthUri?: string
+}
+
+export interface ApiError {
+  message: string
+  errors?: Record<string, string>
+}
+
+export interface PagedResponse<T> {
+  content: T[]
+  page: number
+  size: number
+  totalElements: number
+  totalPages: number
+}
+
+export interface Patient {
+  id: string
+  fullName: string
+  birthDate: string
+  sex: BiologicalSex
+  archived: boolean
+  archivedAt: string | null
+  archivedReason: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export type MeasurementType = 'WEIGHT' | 'HEIGHT' | 'HEAD_CIRCUMFERENCE'
+
+export type GrowthClassification =
+  | 'NORMAL'
+  | 'ATTENTION_LOW'
+  | 'ATTENTION_HIGH'
+  | 'ALERT_LOW'
+  | 'ALERT_HIGH'
+
+export interface Measurement {
+  id: string
+  type: MeasurementType
+  value: number
+  measuredOn: string
+  ageDays: number
+  zScore: number | null
+  percentile: number | null
+  classification: GrowthClassification | null
+  origin: 'CLINIC' | 'REPORTED_BY_GUARDIAN'
+  createdAt: string
+}
+
+export type MeasurementOrigin = 'CLINIC' | 'REPORTED_BY_GUARDIAN'
+
+export interface CreateMeasurementInput {
+  type: MeasurementType
+  value: number
+  measuredOn: string
+  origin?: MeasurementOrigin
+}
+
+export interface GrowthCurvePoint {
+  ageDays: number
+  value: number
+}
+
+export interface GrowthPercentileLine {
+  percentile: number
+  points: GrowthCurvePoint[]
+}
+
+export interface GrowthCurve {
+  type: MeasurementType
+  sex: BiologicalSex
+  lines: GrowthPercentileLine[]
+}
+
+export type MedicationRoute =
+  | 'ORAL'
+  | 'TOPICAL'
+  | 'INHALATION'
+  | 'INTRAVENOUS'
+  | 'INTRAMUSCULAR'
+  | 'SUBCUTANEOUS'
+  | 'RECTAL'
+  | 'OPHTHALMIC'
+  | 'OTHER'
+
+export interface PrescriptionItem {
+  id: string
+  medicationName: string
+  dosage: string
+  route: MedicationRoute
+  frequency: string
+  durationDays: number | null
+  instructions: string | null
+}
+
+export interface Prescription {
+  id: string
+  prescribedById: string
+  notes: string | null
+  createdAt: string
+  items: PrescriptionItem[]
+}
+
+export interface Attachment {
+  id: string
+  fileName: string
+  contentType: string
+  sizeBytes: number
+  uploadedById: string
+  createdAt: string
+}
+
+export type DoseStatus = 'APPLIED' | 'SCHEDULED' | 'DUE' | 'OVERDUE'
+
+export interface DoseStatusLine {
+  vaccineCode: string
+  vaccineName: string
+  doseNumber: number
+  dueDate: string
+  status: DoseStatus
+  appliedOn: string | null
+}
+
+export interface AppliedVaccine {
+  id: string
+  vaccineCode: string
+  doseNumber: number
+  appliedOn: string
+  lot: string | null
+  manufacturer: string | null
+  applicator: string | null
+  createdAt: string
+}
+
+export interface RecordVaccineInput {
+  vaccineCode: string
+  doseNumber: number
+  appliedOn: string
+  lot?: string
+  manufacturer?: string
+  applicator?: string
+}
+
+export interface VaccineCatalogEntry {
+  id: string
+  code: string
+  name: string
+  manufacturer: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface VaccineCatalogInput {
+  code: string
+  name: string
+  manufacturer?: string
+}
+
+export type ConsultationType = 'PUERICULTURA' | 'ACUTE'
+
+export interface Consultation {
+  id: string
+  type: ConsultationType
+  occurredAt: string
+  chiefComplaint: string | null
+  createdAt: string
+}
+
+export interface CreateConsultationInput {
+  type: ConsultationType
+  occurredAt: string
+  chiefComplaint?: string
+}
+
+export interface Addendum {
+  id: string
+  content: string
+  authoredById: string
+  createdAt: string
+}
+
+export interface Evolution {
+  id: string
+  content: string
+  signed: boolean
+  signedById: string | null
+  signedAt: string | null
+  createdAt: string
+  addenda: Addendum[]
+}
+
+export type AllergySeverity = 'MILD' | 'MODERATE' | 'SEVERE'
+
+export interface Allergy {
+  id: string
+  substance: string
+  reaction: string | null
+  severity: AllergySeverity
+  recordedOn: string
+  createdAt: string
+}
+
+export interface CreateAllergyInput {
+  substance: string
+  reaction?: string
+  severity: AllergySeverity
+  recordedOn: string
+}
+
+export interface DoseCalculationInput {
+  medicationName: string
+  mgPerKg: number
+  maxSingleDoseMg: number
+}
+
+export interface DoseCalculation {
+  medicationName: string
+  weightKg: number
+  weightMeasuredOn: string
+  mgPerKg: number
+  maxSingleDoseMg: number
+  recommendedDoseMg: number
+  ceilingApplied: boolean
+  allergies: Allergy[]
+}
+
+export type MilestoneDomain = 'MOTOR' | 'LANGUAGE' | 'SOCIAL' | 'COGNITIVE'
+
+export type MilestoneStatus = 'ACHIEVED' | 'ON_TRACK' | 'ATTENTION'
+
+export interface MilestoneStatusLine {
+  code: string
+  domain: MilestoneDomain
+  description: string
+  limitAgeDays: number
+  status: MilestoneStatus
+  achievedOn: string | null
+}
+
+export interface RecordMilestoneInput {
+  milestoneCode: string
+  achievedOn: string
+}
+
+export type AppointmentStatus = 'SCHEDULED' | 'CONFIRMED' | 'CANCELLED' | 'COMPLETED'
+
+export interface Appointment {
+  id: string
+  patientId: string
+  patientName: string
+  scheduledAt: string
+  reason: string | null
+  status: AppointmentStatus
+  createdAt: string
+}
+
+export interface ScheduleAppointmentInput {
+  scheduledAt: string
+  reason?: string
+}
+
+export interface Message {
+  id: string
+  content: string
+  authorId: string
+  createdAt: string
+}
+
+export interface EducationalContent {
+  code: string
+  title: string
+  body: string
+  minAgeDays: number
+  maxAgeDays: number
+}
+
+export type Relationship = 'MOTHER' | 'FATHER' | 'GRANDPARENT' | 'LEGAL_GUARDIAN' | 'OTHER'
+
+export interface Address {
+  postalCode: string | null
+  street: string | null
+  number: string | null
+  complement: string | null
+  neighborhood: string | null
+  city: string | null
+  state: string | null
+}
+
+export interface AddressInput {
+  postalCode?: string
+  street?: string
+  number?: string
+  complement?: string
+  neighborhood?: string
+  city?: string
+  state?: string
+}
+
+export interface Guardian {
+  id: string
+  fullName: string
+  cpf: string | null
+  email: string | null
+  phone: string | null
+  address: Address | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface GuardianInput {
+  fullName: string
+  cpf?: string
+  email?: string
+  phone?: string
+  address?: AddressInput
+}
+
+// Responsável obrigatório no cadastro do paciente: relação + consentimento, além do contato.
+export interface PrimaryGuardianInput {
+  fullName: string
+  cpf?: string
+  email?: string
+  phone: string
+  address?: AddressInput
+  relationship: Relationship
+  consentTermVersion: string
+}
+
+export interface GuardianLink {
+  id: string
+  guardianId: string
+  guardianName: string
+  relationship: Relationship
+  consentTermVersion: string
+  consentGrantedAt: string
+}
+
+export interface CreateGuardianLinkInput {
+  guardianId: string
+  relationship: Relationship
+  consentTermVersion: string
+}
+
+// --- Administração (ADMIN) ---
+
+export interface AdminUser {
+  id: string
+  name: string
+  email: string
+  roles: Role[]
+  active: boolean
+  mfaEnabled: boolean
+  createdAt: string
+}
+
+export interface CreateUserInput {
+  name: string
+  email: string
+  password: string
+  roles: Role[]
+}
+
+export interface AuditEntry {
+  id: string
+  seq: number
+  occurredAt: string
+  actorEmail: string | null
+  action: string
+  httpMethod: string | null
+  path: string | null
+  statusCode: number | null
+  ip: string | null
+}
