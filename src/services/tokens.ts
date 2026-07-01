@@ -23,14 +23,25 @@ export function clearTokens(): void {
   localStorage.removeItem(REFRESH_KEY)
 }
 
+/** Decodifica o payload do access token atual. Null se não houver token válido. */
+function decodePayload(): Record<string, unknown> | null {
+  const token = getAccessToken()
+  if (!token) return null
+  try {
+    return JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')))
+  } catch {
+    return null
+  }
+}
+
 /** Lê os papéis (claim "roles") do access token atual. Vazio se não houver token válido. */
 export function getRoles(): string[] {
-  const token = getAccessToken()
-  if (!token) return []
-  try {
-    const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')))
-    return Array.isArray(payload.roles) ? payload.roles : []
-  } catch {
-    return []
-  }
+  const roles = decodePayload()?.roles
+  return Array.isArray(roles) ? roles : []
+}
+
+/** Lê o e-mail (claim "email") do access token atual. Null se não houver token válido. */
+export function getEmail(): string | null {
+  const email = decodePayload()?.email
+  return typeof email === 'string' ? email : null
 }

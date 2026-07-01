@@ -2,7 +2,9 @@ import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios'
 import type { TokenResponse } from '@/types/api'
 import { clearTokens, getAccessToken, getRefreshToken, setTokens } from './tokens'
 
-const baseURL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8080/api/v1'
+// Relativo por padrão: o Nginx (ou o proxy do Vite em dev) encaminha /api ao backend, na mesma
+// origem. Assim funciona em localhost e no IP da LAN (celular) sem rebuild nem CORS.
+const baseURL = import.meta.env.VITE_API_BASE_URL ?? '/api/v1'
 
 export const api = axios.create({ baseURL })
 

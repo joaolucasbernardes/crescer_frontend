@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { api } from '@/services/api'
-import { clearTokens, getAccessToken, getRoles, setTokens } from '@/services/tokens'
+import { clearTokens, getAccessToken, getEmail, getRoles, setTokens } from '@/services/tokens'
 import type { LoginResponse } from '@/types/api'
 
 interface AuthState {
@@ -23,6 +23,22 @@ export const useAuthStore = defineStore('auth', {
     roles: (): string[] => getRoles(),
     // Só o médico escreve, assina e adiciona evoluções (RN-03).
     isDoctor: (): boolean => getRoles().includes('MEDICO'),
+    // O admin administra a clínica: usuários, arquivamento de pacientes e auditoria (RN-18).
+    isAdmin: (): boolean => getRoles().includes('ADMIN'),
+    // Usuário logado para exibição (nome derivado do e-mail; o token não traz nome).
+    user: (state): { email: string; name: string } | null => {
+      if (!state.authenticated) return null
+      const email = getEmail()
+      if (!email) return null
+      const name =
+        email
+          .split('@')[0]
+          .split(/[._-]+/)
+          .filter(Boolean)
+          .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+          .join(' ') || email
+      return { email, name }
+    },
   },
 
   actions: {
