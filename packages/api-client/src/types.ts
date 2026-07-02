@@ -309,10 +309,15 @@ export type SenderKind = 'CLINIC' | 'GUARDIAN'
 
 export interface Message {
   id: string
-  content: string
+  // Nulo quando a mensagem é só imagem (sem legenda).
+  content: string | null
   senderKind: SenderKind
   authorId: string
   authorName: string
+  // Quando true, o binário é buscado no endpoint de imagem da própria mensagem.
+  hasImage: boolean
+  imageContentType: string | null
+  imageSizeBytes: number | null
   createdAt: string
   readByClinicAt: string | null
   readByGuardianAt: string | null
