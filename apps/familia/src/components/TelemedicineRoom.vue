@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from 'vue'
-import { Room, RoomEvent, Track, type RemoteTrack } from 'livekit-client'
+import { Room, RoomEvent, Track, setLogLevel, type RemoteTrack } from 'livekit-client'
 import { Mic, MicOff, Video as VideoIcon, VideoOff, PhoneOff, LoaderCircle } from 'lucide-vue-next'
+
+// O SDK loga a sinalização no console em nível info; warn evita expor detalhes da sessão.
+setLogLevel('warn')
 
 const props = defineProps<{ serverUrl: string; token: string }>()
 const emit = defineEmits<{ leave: [] }>()
