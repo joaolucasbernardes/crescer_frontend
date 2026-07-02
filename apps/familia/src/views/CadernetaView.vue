@@ -6,6 +6,7 @@ import type {
   Appointment,
   DoseStatus,
   DoseStatusLine,
+  GrowthClassification,
   GrowthCurve,
   Measurement,
   MeasurementType,
@@ -23,18 +24,31 @@ import {
 import { fetchUnreadMessages } from '@/services/messages'
 import { fetchAppointments } from '@/services/appointments'
 import type { GuardianChild } from '@/types/guardian'
-import { ageLabel, formatDate, formatDateTime } from '@/utils/format'
+import {
+  ageLabel,
+  dayHint,
+  formatDate,
+  formatDateTime,
+  initialOf,
+  monthsBetween,
+  monthsLabel,
+} from '@/utils/format'
 import GrowthChart from '@/components/GrowthChart.vue'
 import MessageThread from '@/components/MessageThread.vue'
 // Carrega o vídeo (livekit-client, pesado) só quando o responsável entra numa teleconsulta.
 const WaitingRoom = defineAsyncComponent(() => import('@/components/WaitingRoom.vue'))
 import {
   ArrowLeft,
+  Check,
   Syringe,
   TrendingUp,
   Sparkles,
   MessageCircle,
+  MessageSquare,
   CalendarDays,
+  Footprints,
+  Puzzle,
+  Users,
   Video,
   LoaderCircle,
 } from 'lucide-vue-next'
@@ -64,10 +78,10 @@ const error = ref('')
 const growthLoading = ref(false)
 
 const growthType = ref<MeasurementType>('WEIGHT')
-const growthTypes: { key: MeasurementType; label: string }[] = [
-  { key: 'WEIGHT', label: 'Peso' },
-  { key: 'HEIGHT', label: 'Estatura' },
-  { key: 'HEAD_CIRCUMFERENCE', label: 'Perímetro cefálico' },
+const growthTypes: { key: MeasurementType; label: string; unit: string }[] = [
+  { key: 'WEIGHT', label: 'Peso', unit: 'kg' },
+  { key: 'HEIGHT', label: 'Estatura', unit: 'cm' },
+  { key: 'HEAD_CIRCUMFERENCE', label: 'Perímetro cefálico', unit: 'cm' },
 ]
 
 const doseStyle: Record<DoseStatus, { label: string; cls: string }> = {
@@ -77,26 +91,121 @@ const doseStyle: Record<DoseStatus, { label: string; cls: string }> = {
   OVERDUE: { label: 'Atrasada', cls: 'bg-danger-soft text-danger' },
 }
 
+// --- Vacinas: linha do tempo por idade, como na caderneta de papel ---
+
+interface VaccineGroup {
+  months: number
+  label: string
+  dueDate: string
+  doses: DoseStatusLine[]
+  worst: DoseStatus
+}
+
+const doseRank: Record<DoseStatus, number> = { APPLIED: 0, SCHEDULED: 1, DUE: 2, OVERDUE: 3 }
+
+const groupDot: Record<DoseStatus, string> = {
+  APPLIED: 'border-success bg-success',
+  SCHEDULED: 'border-line-strong bg-surface',
+  DUE: 'border-warning bg-warning',
+  OVERDUE: 'border-danger bg-danger',
+}
+
+const vaccineGroups = computed<VaccineGroup[]>(() => {
+  if (!child.value) return []
+  const birth = child.value.birthDate
+  const byAge = new Map<number, DoseStatusLine[]>()
+  for (const dose of vaccines.value) {
+    const months = monthsBetween(birth, dose.dueDate)
+    const group = byAge.get(months)
+    if (group) group.push(dose)
+    else byAge.set(months, [dose])
+  }
+  return [...byAge.entries()]
+    .sort((a, b) => a[0] - b[0])
+    .map(([months, doses]) => ({
+      months,
+      label: monthsLabel(months),
+      dueDate: doses.reduce((min, d) => (d.dueDate < min ? d.dueDate : min), doses[0].dueDate),
+      doses: [...doses].sort(
+        (a, b) => a.dueDate.localeCompare(b.dueDate) || a.vaccineName.localeCompare(b.vaccineName),
+      ),
+      worst: doses.reduce<DoseStatus>(
+        (w, d) => (doseRank[d.status] > doseRank[w] ? d.status : w),
+        'APPLIED',
+      ),
+    }))
+})
+
+const vaccineSummary = computed(() => {
+  const overdue = vaccines.value.filter((v) => v.status === 'OVERDUE').length
+  const applied = vaccines.value.filter((v) => v.status === 'APPLIED').length
+  const total = vaccines.value.length
+  return { overdue, applied, total, pct: total ? Math.round((applied / total) * 100) : 0 }
+})
+
+// --- Crescimento: manchete da última medida ---
+
+const latestMeasure = computed<Measurement | null>(() => {
+  if (!measurements.value.length) return null
+  return [...measurements.value].sort((a, b) => a.ageDays - b.ageDays)[
+    measurements.value.length - 1
+  ]
+})
+
+const classificationBadge: Record<GrowthClassification, { label: string; cls: string }> = {
+  NORMAL: { label: 'na faixa esperada', cls: 'bg-success-soft text-success' },
+  ATTENTION_LOW: { label: 'vale acompanhar', cls: 'bg-warning-soft text-warning' },
+  ATTENTION_HIGH: { label: 'vale acompanhar', cls: 'bg-warning-soft text-warning' },
+  ALERT_LOW: { label: 'converse com o pediatra', cls: 'bg-danger-soft text-danger' },
+  ALERT_HIGH: { label: 'converse com o pediatra', cls: 'bg-danger-soft text-danger' },
+}
+
+const latestBadge = computed(() => {
+  const m = latestMeasure.value
+  if (!m || m.percentile == null) return null
+  const p = `P${Math.round(m.percentile)}`
+  if (!m.classification) return { text: p, cls: 'bg-sky-soft text-primary-strong' }
+  const meta = classificationBadge[m.classification]
+  return { text: `${p} · ${meta.label}`, cls: meta.cls }
+})
+
+const growthUnit = computed(() => growthTypes.find((g) => g.key === growthType.value)?.unit ?? 'kg')
+
+function formatValue(value: number): string {
+  return value.toLocaleString('pt-BR', { maximumFractionDigits: 2 })
+}
+
+// --- Marcos: o que pede atenção vem primeiro ---
+
 const milestoneStyle: Record<MilestoneStatus, { label: string; cls: string }> = {
   ACHIEVED: { label: 'Conquistado', cls: 'bg-success-soft text-success' },
   ON_TRACK: { label: 'No caminho', cls: 'bg-sky-soft text-primary-strong' },
   ATTENTION: { label: 'Vale atenção', cls: 'bg-warning-soft text-warning' },
 }
 
-const domainLabel: Record<MilestoneDomain, string> = {
-  MOTOR: 'Motor',
-  LANGUAGE: 'Linguagem',
-  SOCIAL: 'Social',
-  COGNITIVE: 'Cognitivo',
+const milestoneRank: Record<MilestoneStatus, number> = { ATTENTION: 0, ON_TRACK: 1, ACHIEVED: 2 }
+
+const domainMeta: Record<
+  MilestoneDomain,
+  { label: string; icon: typeof Footprints; tint: string }
+> = {
+  MOTOR: { label: 'Motor', icon: Footprints, tint: 'tint-blue' },
+  LANGUAGE: { label: 'Linguagem', icon: MessageSquare, tint: 'tint-lavender' },
+  SOCIAL: { label: 'Social', icon: Users, tint: 'tint-peach' },
+  COGNITIVE: { label: 'Cognitivo', icon: Puzzle, tint: 'tint-mint' },
 }
 
-const vaccineSummary = computed(() => {
-  const overdue = vaccines.value.filter((v) => v.status === 'OVERDUE').length
-  const applied = vaccines.value.filter((v) => v.status === 'APPLIED').length
-  return { overdue, applied, total: vaccines.value.length }
-})
+const sortedMilestones = computed(() =>
+  [...milestones.value].sort((a, b) => milestoneRank[a.status] - milestoneRank[b.status]),
+)
+
+function milestoneLimit(m: MilestoneStatusLine): string {
+  const months = Math.round(m.limitAgeDays / 30.4375)
+  return months > 0 ? `até ${monthsLabel(months)}` : ''
+}
 
 // --- Consultas / teleconsulta ---
+
 const appointments = ref<Appointment[]>([])
 const roomAppt = ref<Appointment | null>(null)
 
@@ -107,9 +216,26 @@ const apptStatusLabel: Record<Appointment['status'], string> = {
   COMPLETED: 'Concluída',
 }
 
-const sortedAppointments = computed(() =>
-  [...appointments.value].sort((a, b) => b.scheduledAt.localeCompare(a.scheduledAt)),
+// Uma consulta em andamento continua "próxima" por até 2h após o horário marcado.
+const RECENT_MS = 2 * 60 * 60 * 1000
+
+const upcomingAppointments = computed(() =>
+  appointments.value
+    .filter(
+      (a) =>
+        (a.status === 'SCHEDULED' || a.status === 'CONFIRMED') &&
+        new Date(a.scheduledAt).getTime() >= Date.now() - RECENT_MS,
+    )
+    .sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt)),
 )
+
+const pastAppointments = computed(() =>
+  appointments.value
+    .filter((a) => !upcomingAppointments.value.includes(a))
+    .sort((a, b) => b.scheduledAt.localeCompare(a.scheduledAt)),
+)
+
+const hasLiveTele = computed(() => appointments.value.some((a) => a.telemedicineStatus === 'LIVE'))
 
 function canJoinTele(a: Appointment): boolean {
   return (
@@ -182,240 +308,391 @@ async function loadGrowth() {
 }
 
 watch(growthType, loadGrowth)
+// Trocar de seção volta ao topo — cada seção começa do começo.
+watch(tab, () => window.scrollTo(0, 0))
 onMounted(load)
 </script>
 
 <template>
-  <div class="mx-auto min-h-svh w-full max-w-lg px-5 pb-16 pt-6">
-    <!-- Cabeçalho -->
-    <header class="flex items-center gap-3">
-      <button
-        class="flex h-10 w-10 items-center justify-center rounded-control border border-line bg-surface text-primary-strong transition-smooth hover:bg-sky-soft"
-        type="button"
-        aria-label="Voltar"
-        @click="router.back()"
-      >
-        <ArrowLeft class="h-5 w-5" />
-      </button>
-      <div class="min-w-0">
-        <h1 class="truncate font-display text-xl font-semibold text-primary-strong">
-          {{ child?.fullName ?? 'Caderneta' }}
-        </h1>
-        <p v-if="child" class="text-sm text-muted">{{ ageLabel(child.birthDate) }}</p>
+  <div class="min-h-svh">
+    <!-- Cabeçalho fixo: identidade da criança sempre à vista -->
+    <header class="glass sticky top-0 z-30 border-b border-line/70 pt-safe">
+      <div class="mx-auto flex w-full max-w-lg items-center gap-3 px-5 py-3">
+        <button
+          class="flex h-10 w-10 shrink-0 items-center justify-center rounded-control border border-line bg-surface text-primary-strong transition-smooth hover:bg-sky-soft"
+          type="button"
+          aria-label="Voltar para seus filhos"
+          @click="router.back()"
+        >
+          <ArrowLeft class="h-5 w-5" />
+        </button>
+        <div class="min-w-0 flex-1">
+          <h1 class="truncate font-display text-lg font-semibold text-primary-strong">
+            {{ child?.fullName ?? 'Caderneta' }}
+          </h1>
+          <p v-if="child" class="text-xs text-muted">{{ ageLabel(child.birthDate) }}</p>
+        </div>
+        <span
+          v-if="child"
+          class="flex h-10 w-10 shrink-0 items-center justify-center rounded-pill font-display text-base font-semibold text-primary-strong tint-blue"
+          aria-hidden="true"
+        >
+          {{ initialOf(child.fullName) }}
+        </span>
       </div>
     </header>
 
-    <!-- Carregando (primeira carga) -->
-    <div v-if="loading" class="mt-10 flex flex-col items-center text-muted">
-      <LoaderCircle class="h-7 w-7 animate-spin text-primary" />
-      <p class="mt-3 text-sm">Carregando a caderneta…</p>
-    </div>
+    <main class="mx-auto w-full max-w-lg px-5 pt-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))]">
+      <!-- Carregando (primeira carga) -->
+      <div v-if="loading" class="mt-10 flex flex-col items-center text-muted">
+        <LoaderCircle class="h-7 w-7 animate-spin text-primary" />
+        <p class="mt-3 text-sm">Carregando a caderneta…</p>
+      </div>
 
-    <!-- Erro -->
-    <div v-else-if="error" class="surface-card mt-6 p-6 text-center">
-      <p class="text-sm text-ink">{{ error }}</p>
-      <button class="btn-ghost mt-4" type="button" @click="load">Tentar de novo</button>
-    </div>
+      <!-- Erro -->
+      <div v-else-if="error" class="surface-card mt-6 p-6 text-center">
+        <p class="text-sm text-ink">{{ error }}</p>
+        <button class="btn-ghost mt-4" type="button" @click="load">Tentar de novo</button>
+      </div>
 
-    <template v-else>
-      <!-- Abas (roláveis no celular) -->
-      <nav
-        class="mt-6 flex gap-1 overflow-x-auto rounded-control bg-surface-muted p-1"
-        role="tablist"
-      >
+      <template v-else>
+        <!-- Vacinas -->
+        <section v-if="tab === 'vacinas'" class="animate-fade-in">
+          <!-- Resumo: progresso e o que fazer a seguir -->
+          <div class="surface-card p-4">
+            <div class="flex items-baseline justify-between gap-3">
+              <p class="text-sm font-medium text-ink">Doses aplicadas</p>
+              <p class="nums-tabular text-sm text-muted">
+                <span class="text-lg font-semibold text-ink">{{ vaccineSummary.applied }}</span>
+                de {{ vaccineSummary.total }}
+              </p>
+            </div>
+            <div
+              class="mt-2.5 h-1.5 overflow-hidden rounded-pill bg-surface-muted"
+              role="progressbar"
+              :aria-valuenow="vaccineSummary.pct"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              aria-label="Progresso do calendário vacinal"
+            >
+              <div
+                class="h-full rounded-pill transition-smooth"
+                :style="{
+                  width: `${vaccineSummary.pct}%`,
+                  background:
+                    'linear-gradient(90deg, var(--color-primary), var(--color-secondary))',
+                }"
+              />
+            </div>
+            <p
+              v-if="vaccineSummary.overdue"
+              class="mt-3 rounded-control px-3.5 py-2.5 text-xs leading-relaxed text-ink-soft tint-rose"
+            >
+              <strong class="nums-tabular">
+                {{ vaccineSummary.overdue }}
+                {{ vaccineSummary.overdue === 1 ? 'dose atrasada' : 'doses atrasadas' }}.
+              </strong>
+              Fale com o consultório para colocar o calendário em dia.
+            </p>
+            <p
+              v-else-if="vaccineSummary.total && vaccineSummary.applied === vaccineSummary.total"
+              class="mt-3 rounded-control px-3.5 py-2.5 text-xs leading-relaxed text-ink-soft tint-mint"
+            >
+              Calendário em dia — todas as doses previstas foram aplicadas.
+            </p>
+          </div>
+
+          <!-- Linha do tempo por idade, como na caderneta de papel -->
+          <ol v-if="vaccineGroups.length" class="relative mt-6" aria-label="Vacinas por idade">
+            <div
+              class="absolute bottom-6 left-[0.5625rem] top-2 w-px bg-line-strong"
+              aria-hidden="true"
+            />
+            <li v-for="g in vaccineGroups" :key="g.months" class="relative pb-5 pl-8">
+              <span
+                class="absolute left-0 top-0.5 flex h-[1.1875rem] w-[1.1875rem] items-center justify-center rounded-full border-2"
+                :class="groupDot[g.worst]"
+                aria-hidden="true"
+              >
+                <Check v-if="g.worst === 'APPLIED'" class="h-3 w-3 text-white" :stroke-width="3" />
+              </span>
+              <div class="flex items-baseline justify-between gap-3">
+                <h3 class="text-sm font-semibold text-ink">{{ g.label }}</h3>
+                <p class="nums-tabular text-xs text-muted">{{ formatDate(g.dueDate) }}</p>
+              </div>
+              <div class="surface-card mt-2 divide-y divide-line">
+                <div
+                  v-for="v in g.doses"
+                  :key="`${v.vaccineCode}-${v.doseNumber}`"
+                  class="flex items-center justify-between gap-3 px-3.5 py-2.5"
+                >
+                  <div class="min-w-0">
+                    <p class="truncate text-sm text-ink">
+                      {{ v.vaccineName }}
+                      <span class="text-muted">· dose {{ v.doseNumber }}</span>
+                    </p>
+                    <p v-if="v.appliedOn" class="nums-tabular text-xs text-muted">
+                      aplicada em {{ formatDate(v.appliedOn) }}
+                    </p>
+                  </div>
+                  <span class="badge shrink-0 px-2.5 py-0.5" :class="doseStyle[v.status].cls">
+                    {{ doseStyle[v.status].label }}
+                  </span>
+                </div>
+              </div>
+            </li>
+          </ol>
+          <p v-else class="surface-card mt-4 p-6 text-center text-sm text-muted">
+            Ainda não há vacinas no calendário desta criança.
+          </p>
+        </section>
+
+        <!-- Crescimento -->
+        <section v-else-if="tab === 'crescimento'" class="animate-fade-in">
+          <div class="flex gap-1 rounded-control bg-surface-muted p-1" role="tablist">
+            <button
+              v-for="g in growthTypes"
+              :key="g.key"
+              type="button"
+              role="tab"
+              :aria-selected="growthType === g.key"
+              class="min-h-10 flex-1 rounded-[0.6rem] px-2 py-1.5 text-xs font-medium transition-smooth"
+              :class="
+                growthType === g.key ? 'bg-surface text-primary-strong shadow-soft' : 'text-muted'
+              "
+              @click="growthType = g.key"
+            >
+              {{ g.label }}
+            </button>
+          </div>
+
+          <!-- Última medida: a resposta rápida, antes do gráfico -->
+          <div v-if="latestMeasure && !growthLoading" class="surface-card mt-4 p-4 tint-mint">
+            <p class="text-xs text-muted">Última medida</p>
+            <div class="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-1.5">
+              <p class="nums-tabular text-2xl font-semibold text-ink">
+                {{ formatValue(latestMeasure.value) }}
+                <span class="text-sm font-normal text-muted">{{ growthUnit }}</span>
+              </p>
+              <span v-if="latestBadge" class="badge" :class="latestBadge.cls">
+                {{ latestBadge.text }}
+              </span>
+            </div>
+            <p class="nums-tabular mt-1 text-xs text-muted">
+              em {{ formatDate(latestMeasure.measuredOn) }}
+            </p>
+          </div>
+
+          <div class="surface-card mt-4 p-4">
+            <div v-if="growthLoading" class="flex h-72 items-center justify-center text-muted">
+              <LoaderCircle class="h-6 w-6 animate-spin text-primary" />
+            </div>
+            <GrowthChart v-else-if="curve" :curve="curve" :measurements="measurements" />
+            <p v-else class="py-16 text-center text-sm text-muted">
+              Não foi possível montar a curva agora.
+            </p>
+          </div>
+
+          <p class="mt-3 px-1 text-xs text-muted">
+            As linhas são a referência da OMS (percentis 3 a 97). Os pontos são as medidas do seu
+            filho registradas pelo pediatra.
+          </p>
+        </section>
+
+        <!-- Desenvolvimento -->
+        <section v-else-if="tab === 'desenvolvimento'" class="animate-fade-in">
+          <ul v-if="sortedMilestones.length" class="space-y-2">
+            <li
+              v-for="m in sortedMilestones"
+              :key="m.code"
+              class="surface-card flex items-center gap-3 p-3.5"
+            >
+              <span
+                class="section-icon rounded-control text-primary-strong"
+                :class="domainMeta[m.domain].tint"
+                aria-hidden="true"
+              >
+                <component :is="domainMeta[m.domain].icon" class="h-5 w-5" />
+              </span>
+              <div class="min-w-0 flex-1">
+                <p class="text-sm font-medium leading-snug text-ink">{{ m.description }}</p>
+                <p class="mt-0.5 text-xs text-muted">
+                  {{ domainMeta[m.domain].label }}
+                  <template v-if="m.achievedOn">
+                    · conquistado em {{ formatDate(m.achievedOn) }}
+                  </template>
+                  <template v-else-if="milestoneLimit(m)"> · {{ milestoneLimit(m) }}</template>
+                </p>
+              </div>
+              <span class="badge shrink-0" :class="milestoneStyle[m.status].cls">
+                {{ milestoneStyle[m.status].label }}
+              </span>
+            </li>
+          </ul>
+          <p v-else class="surface-card p-6 text-center text-sm text-muted">
+            Ainda não há marcos para acompanhar nesta idade.
+          </p>
+
+          <p class="mt-3 px-1 text-xs text-muted">
+            Cada criança tem seu ritmo. "Vale atenção" é só um lembrete para conversar com o
+            pediatra — não é um diagnóstico.
+          </p>
+        </section>
+
+        <!-- Consultas -->
+        <section v-else-if="tab === 'consultas'" class="animate-fade-in">
+          <template v-if="upcomingAppointments.length">
+            <h3 class="text-xs font-semibold uppercase tracking-wide text-muted">Próximas</h3>
+            <ul class="mt-2 space-y-3">
+              <li
+                v-for="(a, i) in upcomingAppointments"
+                :key="a.id"
+                class="surface-card p-4"
+                :class="{ 'tint-blue': i === 0 }"
+              >
+                <div class="flex items-start justify-between gap-3">
+                  <div class="min-w-0">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <p class="nums-tabular text-base font-semibold text-ink">
+                        {{ formatDateTime(a.scheduledAt) }}
+                      </p>
+                      <span
+                        v-if="dayHint(a.scheduledAt)"
+                        class="rounded-pill bg-primary-strong px-2 py-0.5 text-[0.65rem] font-semibold uppercase tracking-wide text-white"
+                      >
+                        {{ dayHint(a.scheduledAt) }}
+                      </span>
+                    </div>
+                    <p v-if="a.reason" class="mt-0.5 truncate text-sm text-muted">{{ a.reason }}</p>
+                    <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
+                      <span
+                        v-if="a.modality === 'TELEMEDICINE'"
+                        class="inline-flex items-center gap-1 rounded-pill bg-sky-soft px-2 py-0.5 text-[0.7rem] font-medium text-primary-strong"
+                      >
+                        <Video class="h-3 w-3" /> Telemedicina
+                      </span>
+                      <span v-if="a.professionalName" class="text-[0.7rem] text-muted">
+                        {{ a.professionalName }}
+                      </span>
+                    </div>
+                  </div>
+                  <span class="badge shrink-0 bg-surface-muted text-muted">
+                    {{ apptStatusLabel[a.status] }}
+                  </span>
+                </div>
+
+                <button
+                  v-if="canJoinTele(a)"
+                  class="btn-primary mt-3 min-h-11 w-full"
+                  type="button"
+                  @click="roomAppt = a"
+                >
+                  <span
+                    v-if="a.telemedicineStatus === 'LIVE'"
+                    class="h-2 w-2 rounded-full bg-white animate-pulse-soft"
+                    aria-hidden="true"
+                  />
+                  <Video v-else class="h-4 w-4" />
+                  {{
+                    a.telemedicineStatus === 'LIVE'
+                      ? 'O médico entrou — participar agora'
+                      : 'Entrar na sala de espera'
+                  }}
+                </button>
+              </li>
+            </ul>
+          </template>
+
+          <template v-if="pastAppointments.length">
+            <h3
+              class="text-xs font-semibold uppercase tracking-wide text-muted"
+              :class="upcomingAppointments.length ? 'mt-6' : ''"
+            >
+              Anteriores
+            </h3>
+            <ul class="mt-2 space-y-2">
+              <li
+                v-for="a in pastAppointments"
+                :key="a.id"
+                class="surface-card flex items-center justify-between gap-3 p-3.5 opacity-80"
+              >
+                <div class="min-w-0">
+                  <p class="nums-tabular text-sm font-medium text-ink">
+                    {{ formatDateTime(a.scheduledAt) }}
+                  </p>
+                  <p v-if="a.reason" class="truncate text-xs text-muted">{{ a.reason }}</p>
+                </div>
+                <span class="badge shrink-0 bg-surface-muted text-muted">
+                  {{ apptStatusLabel[a.status] }}
+                </span>
+              </li>
+            </ul>
+          </template>
+
+          <p
+            v-if="!upcomingAppointments.length && !pastAppointments.length"
+            class="surface-card p-6 text-center text-sm text-muted"
+          >
+            Nenhuma consulta agendada por enquanto.
+          </p>
+        </section>
+
+        <!-- Recados -->
+        <section v-else-if="tab === 'recados'">
+          <MessageThread :child-id="props.id" @read="unreadMessages = 0" />
+        </section>
+      </template>
+    </main>
+
+    <!-- Navegação inferior: as cinco seções na zona do polegar -->
+    <nav
+      v-if="!loading && !error"
+      class="glass fixed inset-x-0 bottom-0 z-40 border-t border-line/70 pb-safe"
+      aria-label="Seções da caderneta"
+    >
+      <div class="mx-auto grid w-full max-w-lg grid-cols-5" role="tablist">
         <button
           v-for="t in tabs"
           :key="t.key"
           type="button"
           role="tab"
           :aria-selected="tab === t.key"
-          class="flex flex-none items-center justify-center gap-1 rounded-[0.6rem] px-3 py-2 text-xs font-medium whitespace-nowrap transition-smooth"
-          :class="tab === t.key ? 'bg-surface text-primary-strong shadow-soft' : 'text-muted'"
+          class="flex min-h-14 flex-col items-center justify-center gap-0.5 text-[0.7rem] font-medium transition-smooth"
+          :class="tab === t.key ? 'text-primary-strong' : 'text-muted'"
           @click="tab = t.key"
         >
-          <component :is="t.icon" class="h-4 w-4 shrink-0" />
-          <span>{{ t.label }}</span>
           <span
-            v-if="t.key === 'recados' && unreadMessages"
-            class="nums-tabular inline-flex min-w-[1.05rem] items-center justify-center rounded-pill bg-danger px-1 text-[10px] leading-none font-semibold text-white"
-            :aria-label="`${unreadMessages} não lidas`"
+            class="relative flex h-7 w-12 items-center justify-center rounded-pill transition-smooth"
+            :class="tab === t.key ? 'bg-sky-soft' : ''"
           >
-            {{ unreadMessages }}
-          </span>
-          <span
-            v-else-if="
-              t.key === 'consultas' && appointments.some((a) => a.telemedicineStatus === 'LIVE')
-            "
-            class="h-2 w-2 shrink-0 rounded-full bg-success"
-            aria-label="Teleconsulta ao vivo"
-          />
-        </button>
-      </nav>
-
-      <!-- Vacinas -->
-      <section v-if="tab === 'vacinas'" class="mt-5 animate-fade-in">
-        <div class="flex gap-3">
-          <div class="stat-tile flex-1 tint-peach">
-            <p class="text-2xl font-semibold text-ink nums-tabular">{{ vaccineSummary.applied }}</p>
-            <p class="text-xs text-muted">aplicadas</p>
-          </div>
-          <div class="stat-tile flex-1" :class="vaccineSummary.overdue ? 'tint-rose' : 'tint-mint'">
-            <p class="text-2xl font-semibold text-ink nums-tabular">{{ vaccineSummary.overdue }}</p>
-            <p class="text-xs text-muted">atrasadas</p>
-          </div>
-        </div>
-
-        <ul v-if="vaccines.length" class="mt-4 space-y-2">
-          <li
-            v-for="v in vaccines"
-            :key="`${v.vaccineCode}-${v.doseNumber}`"
-            class="surface-card flex items-center justify-between gap-3 p-3.5"
-          >
-            <div class="min-w-0">
-              <p class="truncate font-medium text-ink">
-                {{ v.vaccineName }} <span class="text-muted">· dose {{ v.doseNumber }}</span>
-              </p>
-              <p class="text-xs text-muted nums-tabular">
-                {{
-                  v.status === 'APPLIED'
-                    ? 'aplicada em ' + formatDate(v.appliedOn)
-                    : 'prevista para ' + formatDate(v.dueDate)
-                }}
-              </p>
-            </div>
-            <span class="badge shrink-0" :class="doseStyle[v.status].cls">
-              {{ doseStyle[v.status].label }}
-            </span>
-          </li>
-        </ul>
-        <p v-else class="surface-card mt-4 p-6 text-center text-sm text-muted">
-          Ainda não há vacinas no calendário desta criança.
-        </p>
-      </section>
-
-      <!-- Crescimento -->
-      <section v-else-if="tab === 'crescimento'" class="mt-5 animate-fade-in">
-        <div class="flex gap-1 rounded-control bg-surface-muted p-1">
-          <button
-            v-for="g in growthTypes"
-            :key="g.key"
-            type="button"
-            class="flex-1 rounded-[0.6rem] px-2 py-1.5 text-xs font-medium transition-smooth"
-            :class="
-              growthType === g.key ? 'bg-surface text-primary-strong shadow-soft' : 'text-muted'
-            "
-            @click="growthType = g.key"
-          >
-            {{ g.label }}
-          </button>
-        </div>
-
-        <div class="surface-card mt-4 p-4">
-          <div v-if="growthLoading" class="flex h-72 items-center justify-center text-muted">
-            <LoaderCircle class="h-6 w-6 animate-spin text-primary" />
-          </div>
-          <GrowthChart v-else-if="curve" :curve="curve" :measurements="measurements" />
-          <p v-else class="py-16 text-center text-sm text-muted">
-            Não foi possível montar a curva agora.
-          </p>
-        </div>
-
-        <p class="mt-3 px-1 text-xs text-muted">
-          As linhas são a referência da OMS (percentis 3 a 97). Os pontos são as medidas do seu
-          filho registradas pelo pediatra.
-        </p>
-      </section>
-
-      <!-- Desenvolvimento -->
-      <section v-else-if="tab === 'desenvolvimento'" class="mt-5 animate-fade-in">
-        <ul v-if="milestones.length" class="space-y-2">
-          <li
-            v-for="m in milestones"
-            :key="m.code"
-            class="surface-card flex items-center justify-between gap-3 p-3.5"
-          >
-            <div class="min-w-0">
-              <p class="truncate font-medium text-ink">{{ m.description }}</p>
-              <p class="text-xs text-muted">
-                {{ domainLabel[m.domain] }}
-                <template v-if="m.achievedOn"
-                  >· conquistado em {{ formatDate(m.achievedOn) }}</template
-                >
-              </p>
-            </div>
-            <span class="badge shrink-0" :class="milestoneStyle[m.status].cls">
-              {{ milestoneStyle[m.status].label }}
-            </span>
-          </li>
-        </ul>
-        <p v-else class="surface-card p-6 text-center text-sm text-muted">
-          Ainda não há marcos para acompanhar nesta idade.
-        </p>
-
-        <p class="mt-3 px-1 text-xs text-muted">
-          Cada criança tem seu ritmo. "Vale atenção" é só um lembrete para conversar com o pediatra
-          — não é um diagnóstico.
-        </p>
-      </section>
-
-      <!-- Consultas -->
-      <section v-else-if="tab === 'consultas'" class="mt-5 animate-fade-in">
-        <ul v-if="sortedAppointments.length" class="space-y-2">
-          <li
-            v-for="a in sortedAppointments"
-            :key="a.id"
-            class="surface-card p-3.5"
-            :class="{ 'opacity-70': a.status === 'CANCELLED' }"
-          >
-            <div class="flex items-start justify-between gap-3">
-              <div class="min-w-0">
-                <p class="nums-tabular font-medium text-ink">{{ formatDateTime(a.scheduledAt) }}</p>
-                <p v-if="a.reason" class="mt-0.5 truncate text-sm text-muted">{{ a.reason }}</p>
-                <div class="mt-1 flex flex-wrap items-center gap-1.5">
-                  <span
-                    v-if="a.modality === 'TELEMEDICINE'"
-                    class="inline-flex items-center gap-1 rounded-pill bg-sky-soft px-2 py-0.5 text-[0.7rem] font-medium text-primary-strong"
-                  >
-                    <Video class="h-3 w-3" /> Telemedicina
-                  </span>
-                  <span v-if="a.professionalName" class="text-[0.7rem] text-muted">
-                    {{ a.professionalName }}
-                  </span>
-                </div>
-              </div>
-              <span class="badge shrink-0 bg-surface-muted text-muted">
-                {{ apptStatusLabel[a.status] }}
-              </span>
-            </div>
-
-            <button
-              v-if="canJoinTele(a)"
-              class="btn-primary mt-3 w-full"
-              type="button"
-              @click="roomAppt = a"
+            <component
+              :is="t.icon"
+              class="h-[1.35rem] w-[1.35rem]"
+              :stroke-width="tab === t.key ? 2.4 : 2"
+            />
+            <span
+              v-if="t.key === 'recados' && unreadMessages"
+              class="nums-tabular absolute -right-0.5 -top-1 inline-flex min-w-[1.05rem] items-center justify-center rounded-pill bg-danger px-1 text-[10px] font-semibold leading-4 text-white"
+              :aria-label="`${unreadMessages} recados não lidos`"
             >
-              <Video class="h-4 w-4" />
-              {{
-                a.telemedicineStatus === 'LIVE'
-                  ? 'Entrar na teleconsulta'
-                  : 'Entrar (sala de espera)'
-              }}
-            </button>
-          </li>
-        </ul>
-        <p v-else class="surface-card p-6 text-center text-sm text-muted">
-          Nenhuma consulta agendada por enquanto.
-        </p>
-      </section>
-
-      <!-- Recados -->
-      <section v-else-if="tab === 'recados'" class="mt-5">
-        <MessageThread :child-id="props.id" @read="unreadMessages = 0" />
-      </section>
-    </template>
+              {{ unreadMessages }}
+            </span>
+            <span
+              v-else-if="t.key === 'consultas' && hasLiveTele"
+              class="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border-2 border-surface bg-success animate-pulse-soft"
+              aria-label="Teleconsulta ao vivo"
+            />
+          </span>
+          <span>{{ t.label }}</span>
+        </button>
+      </div>
+    </nav>
 
     <!-- Sala de espera / teleconsulta (tela cheia) -->
-    <div v-if="roomAppt" class="fixed inset-0 z-50 overflow-y-auto bg-app px-5 pb-16 pt-6">
+    <div
+      v-if="roomAppt"
+      class="fixed inset-0 z-50 overflow-y-auto bg-app px-5 pb-[calc(2rem+env(safe-area-inset-bottom))] pt-[calc(1.5rem+env(safe-area-inset-top))]"
+    >
       <div class="mx-auto w-full max-w-lg">
         <WaitingRoom
           :child-id="props.id"

@@ -206,6 +206,14 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Safe areas do PWA instalado (notch/barra de gestos); combinam com viewport-fit=cover. */
+@utility pt-safe {
+  padding-top: env(safe-area-inset-top);
+}
+@utility pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
 @utility animate-fade-in {
   animation: fade-in 0.4s ease-out both;
 }
