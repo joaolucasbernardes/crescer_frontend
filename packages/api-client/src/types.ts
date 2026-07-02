@@ -49,11 +49,7 @@ export interface Patient {
 export type MeasurementType = 'WEIGHT' | 'HEIGHT' | 'HEAD_CIRCUMFERENCE'
 
 export type GrowthClassification =
-  | 'NORMAL'
-  | 'ATTENTION_LOW'
-  | 'ATTENTION_HIGH'
-  | 'ALERT_LOW'
-  | 'ALERT_HIGH'
+  'NORMAL' | 'ATTENTION_LOW' | 'ATTENTION_HIGH' | 'ALERT_LOW' | 'ALERT_HIGH'
 
 export interface Measurement {
   id: string
@@ -265,6 +261,12 @@ export interface RecordMilestoneInput {
 
 export type AppointmentStatus = 'SCHEDULED' | 'CONFIRMED' | 'CANCELLED' | 'COMPLETED'
 
+// Como a consulta acontece: presencial no consultório ou por telemedicina (vídeo).
+export type AppointmentModality = 'IN_PERSON' | 'TELEMEDICINE'
+
+// Situação da sala de teleconsulta (nula/ausente quando presencial).
+export type TelemedicineStatus = 'WAITING' | 'LIVE' | 'ENDED' | 'CANCELLED'
+
 export interface Appointment {
   id: string
   patientId: string
@@ -272,12 +274,34 @@ export interface Appointment {
   scheduledAt: string
   reason: string | null
   status: AppointmentStatus
+  modality: AppointmentModality
+  professionalId: string | null
+  professionalName: string | null
+  telemedicineStatus: TelemedicineStatus | null
   createdAt: string
 }
 
 export interface ScheduleAppointmentInput {
   scheduledAt: string
   reason?: string
+  modality: AppointmentModality
+  professionalId?: string
+}
+
+// Situação da sala — o que a tela de espera do responsável consulta em polling.
+export interface TelemedicineSessionInfo {
+  status: TelemedicineStatus
+  scheduledAt: string
+  startedAt: string | null
+  endedAt: string | null
+}
+
+// Credenciais para o cliente entrar na sala de vídeo (LiveKit).
+export interface TelemedicineJoin {
+  serverUrl: string
+  token: string
+  roomName: string
+  identity: string
 }
 
 // Quem escreveu: a equipe da clínica ou o responsável pelo app da família (RN-16).
