@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nextTick, onMounted, ref } from 'vue'
+import { nextTick, onMounted, onUnmounted, ref } from 'vue'
 import { AxiosError } from 'axios'
 import type { Message } from '@crescer/api'
 import { fetchMessages, sendMessage } from '@/services/messages'
@@ -10,6 +10,10 @@ const props = defineProps<{ childId: string }>()
 // Abrir a conversa marca as mensagens da equipe como lidas no backend; avisa o pai para zerar o badge.
 const emit = defineEmits<{ read: [] }>()
 
+// A conversa se atualiza sozinha: enquanto aberta, rebusca a thread em intervalo curto (polling).
+// Simples e stateless, sem abrir nova porta de segurança — adequado a um canal de baixa frequência.
+const POLL_MS = 5000
+
 const messages = ref<Message[]>([])
 const loading = ref(true)
 const error = ref('')
@@ -17,8 +21,12 @@ const sendError = ref('')
 const draft = ref('')
 const sending = ref(false)
 
+const pane = ref<HTMLElement | null>(null)
 const listEnd = ref<HTMLElement | null>(null)
 const input = ref<HTMLTextAreaElement | null>(null)
+
+let timer: ReturnType<typeof setInterval> | null = null
+let refreshing = false
 
 function messageFrom(e: unknown): string {
   const err = e as AxiosError
@@ -27,23 +35,42 @@ function messageFrom(e: unknown): string {
   return 'Não foi possível carregar os recados. Verifique a conexão e tente de novo.'
 }
 
+// Só rola até o fim quando o usuário já está no fim — não interrompe quem lê o histórico.
+function nearBottom(): boolean {
+  const el = pane.value
+  if (!el) return true
+  return el.scrollHeight - el.scrollTop - el.clientHeight < 80
+}
+
 async function scrollToEnd() {
   await nextTick()
   listEnd.value?.scrollIntoView({ block: 'end' })
 }
 
-async function load() {
-  loading.value = true
-  error.value = ''
-  try {
-    messages.value = await fetchMessages(props.childId)
-    emit('read')
-    await scrollToEnd()
-  } catch (e) {
-    error.value = messageFrom(e)
-  } finally {
-    loading.value = false
+async function refresh(initial = false) {
+  if (refreshing) return
+  refreshing = true
+  if (initial) {
+    loading.value = true
+    error.value = ''
   }
+  try {
+    const stick = initial || nearBottom()
+    const prev = messages.value.length
+    const data = await fetchMessages(props.childId)
+    messages.value = data
+    emit('read')
+    if (stick && (initial || data.length > prev)) await scrollToEnd()
+  } catch (e) {
+    if (initial) error.value = messageFrom(e) // durante o polling, falha em silêncio
+  } finally {
+    if (initial) loading.value = false
+    refreshing = false
+  }
+}
+
+function poll() {
+  if (!document.hidden) refresh(false)
 }
 
 async function send() {
@@ -53,7 +80,8 @@ async function send() {
   sendError.value = ''
   try {
     const created = await sendMessage(props.childId, content)
-    messages.value.push(created)
+    // Evita duplicar caso um poll concorrente já tenha trazido a mensagem recém-enviada.
+    if (!messages.value.some((m) => m.id === created.id)) messages.value.push(created)
     draft.value = ''
     await scrollToEnd()
     input.value?.focus()
@@ -64,7 +92,16 @@ async function send() {
   }
 }
 
-onMounted(load)
+onMounted(async () => {
+  await refresh(true)
+  timer = setInterval(poll, POLL_MS)
+  document.addEventListener('visibilitychange', poll)
+})
+
+onUnmounted(() => {
+  if (timer) clearInterval(timer)
+  document.removeEventListener('visibilitychange', poll)
+})
 </script>
 
 <template>
@@ -89,11 +126,12 @@ onMounted(load)
     <!-- Erro na carga inicial -->
     <div v-else-if="error" class="surface-card p-6 text-center">
       <p class="text-sm text-ink">{{ error }}</p>
-      <button class="btn-ghost mt-4" type="button" @click="load">Tentar de novo</button>
+      <button class="btn-ghost mt-4" type="button" @click="refresh(true)">Tentar de novo</button>
     </div>
 
     <template v-else>
       <div
+        ref="pane"
         class="max-h-[56vh] space-y-3 overflow-y-auto pr-1"
         role="log"
         aria-live="polite"

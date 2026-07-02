@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nextTick, onMounted, ref } from 'vue'
+import { nextTick, onMounted, onUnmounted, ref } from 'vue'
 import { listMessages, postMessage } from '@/services/messages'
 import type { Message } from '@/types/api'
 import { formatDateTime } from '@/utils/format'
@@ -9,30 +9,57 @@ const props = defineProps<{ patientId: string }>()
 // Abrir a conversa marca as mensagens do responsável como lidas no backend; avisa o pai para o badge.
 const emit = defineEmits<{ read: [] }>()
 
+// A conversa se atualiza sozinha enquanto aberta (polling), sem recarregar a página.
+const POLL_MS = 5000
+
 const messages = ref<Message[]>([])
 const loading = ref(true)
 const error = ref('')
 const draft = ref('')
 const sending = ref(false)
+
+const pane = ref<HTMLElement | null>(null)
 const listEnd = ref<HTMLElement | null>(null)
+
+let timer: ReturnType<typeof setInterval> | null = null
+let refreshing = false
+
+// Só rola até o fim quando o médico já está no fim — não interrompe quem lê o histórico.
+function nearBottom(): boolean {
+  const el = pane.value
+  if (!el) return true
+  return el.scrollHeight - el.scrollTop - el.clientHeight < 80
+}
 
 async function scrollToEnd() {
   await nextTick()
   listEnd.value?.scrollIntoView({ block: 'end' })
 }
 
-async function load() {
-  loading.value = true
-  error.value = ''
-  try {
-    messages.value = await listMessages(props.patientId)
-    emit('read')
-    await scrollToEnd()
-  } catch {
-    error.value = 'Não foi possível carregar as mensagens.'
-  } finally {
-    loading.value = false
+async function refresh(initial = false) {
+  if (refreshing) return
+  refreshing = true
+  if (initial) {
+    loading.value = true
+    error.value = ''
   }
+  try {
+    const stick = initial || nearBottom()
+    const prev = messages.value.length
+    const data = await listMessages(props.patientId)
+    messages.value = data
+    emit('read')
+    if (stick && (initial || data.length > prev)) await scrollToEnd()
+  } catch {
+    if (initial) error.value = 'Não foi possível carregar as mensagens.'
+  } finally {
+    if (initial) loading.value = false
+    refreshing = false
+  }
+}
+
+function poll() {
+  if (!document.hidden) refresh(false)
 }
 
 async function send() {
@@ -42,7 +69,8 @@ async function send() {
   error.value = ''
   try {
     const created = await postMessage(props.patientId, content)
-    messages.value.push(created)
+    // Evita duplicar caso um poll concorrente já tenha trazido a mensagem recém-enviada.
+    if (!messages.value.some((m) => m.id === created.id)) messages.value.push(created)
     draft.value = ''
     await scrollToEnd()
   } catch {
@@ -52,7 +80,16 @@ async function send() {
   }
 }
 
-onMounted(load)
+onMounted(async () => {
+  await refresh(true)
+  timer = setInterval(poll, POLL_MS)
+  document.addEventListener('visibilitychange', poll)
+})
+
+onUnmounted(() => {
+  if (timer) clearInterval(timer)
+  document.removeEventListener('visibilitychange', poll)
+})
 </script>
 
 <template>
@@ -93,6 +130,7 @@ onMounted(load)
 
     <div
       v-else
+      ref="pane"
       class="max-h-[58vh] space-y-3 overflow-y-auto pr-1"
       role="log"
       aria-live="polite"
