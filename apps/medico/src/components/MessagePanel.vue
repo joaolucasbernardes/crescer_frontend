@@ -1,22 +1,33 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { nextTick, onMounted, ref } from 'vue'
 import { listMessages, postMessage } from '@/services/messages'
 import type { Message } from '@/types/api'
 import { formatDateTime } from '@/utils/format'
 import { MessageSquare, Send } from 'lucide-vue-next'
 
 const props = defineProps<{ patientId: string }>()
+// Abrir a conversa marca as mensagens do responsável como lidas no backend; avisa o pai para o badge.
+const emit = defineEmits<{ read: [] }>()
 
 const messages = ref<Message[]>([])
 const loading = ref(true)
 const error = ref('')
 const draft = ref('')
+const sending = ref(false)
+const listEnd = ref<HTMLElement | null>(null)
+
+async function scrollToEnd() {
+  await nextTick()
+  listEnd.value?.scrollIntoView({ block: 'end' })
+}
 
 async function load() {
   loading.value = true
   error.value = ''
   try {
     messages.value = await listMessages(props.patientId)
+    emit('read')
+    await scrollToEnd()
   } catch {
     error.value = 'Não foi possível carregar as mensagens.'
   } finally {
@@ -26,13 +37,18 @@ async function load() {
 
 async function send() {
   const content = draft.value.trim()
-  if (!content) return
+  if (!content || sending.value) return
+  sending.value = true
+  error.value = ''
   try {
-    await postMessage(props.patientId, content)
+    const created = await postMessage(props.patientId, content)
+    messages.value.push(created)
     draft.value = ''
-    await load()
+    await scrollToEnd()
   } catch {
     error.value = 'Não foi possível enviar a mensagem.'
+  } finally {
+    sending.value = false
   }
 }
 
@@ -47,7 +63,9 @@ onMounted(load)
       </div>
       <div>
         <h2 class="font-display text-lg font-semibold text-ink">Mensagens</h2>
-        <p class="text-sm text-muted">Comunicação segura registrada no prontuário.</p>
+        <p class="text-sm text-muted">
+          Comunicação segura com o responsável, registrada no prontuário.
+        </p>
       </div>
     </div>
 
@@ -57,7 +75,7 @@ onMounted(load)
     </div>
 
     <div
-      v-else-if="error"
+      v-else-if="error && !messages.length"
       class="rounded-card border border-danger/20 bg-danger/8 px-5 py-4 text-sm text-ink"
     >
       {{ error }}
@@ -73,26 +91,69 @@ onMounted(load)
       <p class="text-sm text-muted">Nenhuma mensagem ainda.</p>
     </div>
 
-    <ul v-else class="space-y-3">
-      <li
+    <div
+      v-else
+      class="max-h-[58vh] space-y-3 overflow-y-auto pr-1"
+      role="log"
+      aria-live="polite"
+      aria-label="Conversa com o responsável"
+    >
+      <div
         v-for="(m, i) in messages"
         :key="m.id"
-        class="rounded-card border border-line bg-surface px-5 py-4 shadow-soft transition-smooth hover:shadow-card animate-slide-up"
-        :style="{ animationDelay: `${i * 0.05}s` }"
+        class="flex animate-slide-up"
+        :class="m.senderKind === 'CLINIC' ? 'justify-end' : 'justify-start'"
+        :style="{ animationDelay: `${Math.min(i, 8) * 0.04}s` }"
       >
-        <p class="whitespace-pre-wrap text-sm leading-relaxed text-ink">{{ m.content }}</p>
-        <p class="nums-tabular mt-2 text-xs text-muted">{{ formatDateTime(m.createdAt) }}</p>
-      </li>
-    </ul>
+        <div
+          class="max-w-[80%] rounded-card px-4 py-2.5 shadow-soft"
+          :class="
+            m.senderKind === 'CLINIC'
+              ? 'gradient-primary text-white'
+              : 'border border-line bg-surface text-ink'
+          "
+        >
+          <div class="mb-0.5 flex items-center gap-2">
+            <span
+              class="text-xs font-semibold"
+              :class="m.senderKind === 'CLINIC' ? 'text-white/85' : 'text-primary-strong'"
+            >
+              {{ m.authorName }}
+            </span>
+            <span
+              v-if="m.senderKind === 'GUARDIAN'"
+              class="badge bg-secondary/20 text-primary-strong"
+            >
+              Responsável
+            </span>
+          </div>
+          <p class="whitespace-pre-wrap text-sm leading-relaxed">{{ m.content }}</p>
+          <p
+            class="nums-tabular mt-1 text-[11px]"
+            :class="m.senderKind === 'CLINIC' ? 'text-white/70' : 'text-muted'"
+          >
+            {{ formatDateTime(m.createdAt) }}
+            <span v-if="m.senderKind === 'CLINIC' && m.readByGuardianAt"> · lida</span>
+          </p>
+        </div>
+      </div>
+      <div ref="listEnd" />
+    </div>
+
+    <p v-if="error && messages.length" class="mt-2 text-xs text-danger">{{ error }}</p>
 
     <form class="mt-6 flex gap-2" @submit.prevent="send">
+      <label for="medico-msg" class="sr-only">Escrever mensagem</label>
       <input
+        id="medico-msg"
         v-model="draft"
+        maxlength="5000"
         placeholder="Escrever mensagem…"
         class="flex-1 rounded-control border border-line bg-surface px-4 py-2.5 text-sm transition-smooth focus:border-primary-strong focus:shadow-glow-primary/20 focus:outline-none"
       />
       <button
-        class="flex items-center gap-1.5 gradient-primary hover-lift rounded-control px-4 py-2.5 text-sm font-medium text-white shadow-soft"
+        class="flex items-center gap-1.5 gradient-primary hover-lift rounded-control px-4 py-2.5 text-sm font-medium text-white shadow-soft disabled:cursor-not-allowed disabled:opacity-60"
+        :disabled="sending || !draft.trim()"
       >
         <Send :size="14" />
         Enviar

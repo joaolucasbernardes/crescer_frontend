@@ -15,6 +15,7 @@ import PrescriptionPanel from '@/components/PrescriptionPanel.vue'
 import VaccinationTab from '@/components/VaccinationTab.vue'
 import { archivePatient, exportPatientData, getPatient } from '@/services/patients'
 import { listAllergies } from '@/services/safety'
+import { unreadMessageCount } from '@/services/messages'
 import { useAuthStore } from '@/stores/auth'
 import { useRouter } from 'vue-router'
 import { AxiosError } from 'axios'
@@ -46,6 +47,7 @@ const router = useRouter()
 
 const patient = ref<Patient | null>(null)
 const allergies = ref<Allergy[]>([])
+const unreadMessages = ref(0)
 const loading = ref(true)
 const error = ref('')
 const exporting = ref(false)
@@ -141,6 +143,10 @@ async function load() {
   try {
     patient.value = await getPatient(props.id)
     await loadAllergies()
+    // Indicador da aba Mensagens: carrega em paralelo e falha em silêncio (não bloqueia o prontuário).
+    unreadMessageCount(props.id)
+      .then((n) => (unreadMessages.value = n))
+      .catch(() => {})
   } catch {
     error.value = 'Não foi possível carregar o prontuário.'
   } finally {
@@ -331,6 +337,13 @@ watch(() => props.id, load)
             <component :is="t.icon" :size="16" />
           </span>
           <span class="truncate">{{ t.label }}</span>
+          <span
+            v-if="t.key === 'messages' && unreadMessages"
+            class="nums-tabular ml-auto inline-flex min-w-[1.25rem] items-center justify-center rounded-pill bg-danger px-1.5 text-[11px] font-semibold text-white"
+            :aria-label="`${unreadMessages} não lidas`"
+          >
+            {{ unreadMessages }}
+          </span>
         </button>
       </nav>
 
@@ -365,7 +378,11 @@ watch(() => props.id, load)
         <VaccinationTab v-else-if="active === 'vaccines'" :patient-id="patient.id" />
         <AppointmentPanel v-else-if="active === 'appointments'" :patient-id="patient.id" />
         <GuardianPanel v-else-if="active === 'guardians'" :patient-id="patient.id" />
-        <MessagePanel v-else-if="active === 'messages'" :patient-id="patient.id" />
+        <MessagePanel
+          v-else-if="active === 'messages'"
+          :patient-id="patient.id"
+          @read="unreadMessages = 0"
+        />
         <AttachmentPanel v-else-if="active === 'attachments'" :patient-id="patient.id" />
         <EducationPanel v-else-if="active === 'education'" :patient-id="patient.id" />
       </div>
