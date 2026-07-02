@@ -192,7 +192,7 @@ watch(() => props.id, load)
     <div v-else-if="patient" class="animate-slide-up">
       <!-- Header-hero do paciente -->
       <header
-        class="relative mb-6 overflow-hidden rounded-xl border border-white/60 gradient-hero p-6 shadow-card"
+        class="relative mb-6 overflow-hidden rounded-xl border border-white/60 dark:border-white/10 gradient-hero p-6 shadow-card"
       >
         <!-- Linha do crescimento decorativa -->
         <svg
@@ -214,14 +214,14 @@ watch(() => props.id, load)
         <div class="relative flex flex-wrap items-start justify-between gap-4">
           <div class="flex items-center gap-4">
             <div
-              class="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-white/70 text-xl font-semibold text-primary-strong shadow-soft backdrop-blur"
+              class="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-white/70 dark:bg-white/10 text-xl font-semibold text-primary-strong shadow-soft backdrop-blur"
             >
               {{ getInitials(patient.fullName) }}
             </div>
             <div>
               <h1 class="font-display text-2xl font-semibold text-ink">{{ patient.fullName }}</h1>
               <div class="mt-2 flex flex-wrap items-center gap-2">
-                <span class="badge nums-tabular bg-white/70 text-muted">
+                <span class="badge nums-tabular bg-white/70 dark:bg-white/10 text-muted">
                   {{ formatDate(patient.birthDate) }}
                 </span>
                 <span class="badge bg-sky-soft text-primary-strong">{{ formatAge(ageDays) }}</span>
@@ -235,7 +235,7 @@ watch(() => props.id, load)
             <button
               v-if="auth.isDoctor"
               :disabled="exporting"
-              class="btn-ghost bg-white/70"
+              class="btn-ghost bg-white/70 dark:bg-white/10"
               @click="exportData"
             >
               <Download :size="14" />
@@ -244,7 +244,7 @@ watch(() => props.id, load)
             <!-- Arquivar é exclusivo do ADMIN e some da operação sem destruir o prontuário. -->
             <button
               v-if="auth.isAdmin"
-              class="btn-ghost bg-white/70 text-danger hover:bg-danger-soft"
+              class="btn-ghost bg-white/70 dark:bg-white/10 text-danger hover:bg-danger-soft"
               @click="showArchive = !showArchive"
             >
               <Archive :size="14" />
@@ -296,7 +296,7 @@ watch(() => props.id, load)
         class="mb-6 flex items-start gap-3 rounded-card border border-danger/30 bg-danger-soft px-5 py-3.5 animate-slide-down"
         role="alert"
       >
-        <span class="section-icon shrink-0 bg-white/70 text-danger"
+        <span class="section-icon shrink-0 bg-white/70 dark:bg-white/10 text-danger"
           ><AlertTriangle :size="18"
         /></span>
         <div class="pt-1">
@@ -330,7 +330,7 @@ watch(() => props.id, load)
             class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-smooth"
             :class="
               active === t.key
-                ? 'bg-white/70 text-primary-strong'
+                ? 'bg-white/70 dark:bg-white/10 text-primary-strong'
                 : 'bg-surface-muted text-muted group-hover:text-ink'
             "
           >

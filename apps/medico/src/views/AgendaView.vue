@@ -386,7 +386,7 @@ onMounted(async () => {
         <div class="flex items-center justify-between">
           <span class="text-xs font-medium text-muted">{{ s.label }}</span>
           <span
-            class="flex h-7 w-7 items-center justify-center rounded-lg bg-white/70 text-primary-strong"
+            class="flex h-7 w-7 items-center justify-center rounded-lg bg-white/70 dark:bg-white/10 text-primary-strong"
           >
             <component :is="s.icon" :size="14" />
           </span>
@@ -462,7 +462,7 @@ onMounted(async () => {
               <span
                 class="nums-tabular flex h-6 w-6 items-center justify-center self-end rounded-full text-xs font-semibold"
                 :class="[
-                  cell.isToday ? 'bg-primary-strong text-white' : '',
+                  cell.isToday ? 'bg-primary-strong text-white dark:text-app' : '',
                   cell.inMonth ? 'text-ink' : 'text-muted/60',
                 ]"
               >
@@ -571,7 +571,7 @@ onMounted(async () => {
                   v-if="
                     a.modality === 'TELEMEDICINE' && isActive(a) && a.telemedicineStatus !== 'ENDED'
                   "
-                  class="inline-flex items-center gap-1 rounded-control bg-primary-strong px-2.5 py-1.5 text-xs font-medium text-white transition-smooth hover:opacity-90 disabled:opacity-50"
+                  class="inline-flex items-center gap-1 rounded-control bg-primary-strong px-2.5 py-1.5 text-xs font-medium text-white dark:text-app transition-smooth hover:opacity-90 disabled:opacity-50"
                   :disabled="joining === a.id"
                   @click="enterRoom(a)"
                 >
@@ -626,7 +626,7 @@ onMounted(async () => {
     <!-- Modal: nova consulta -->
     <div
       v-if="showCreate"
-      class="fixed inset-0 z-50 flex items-center justify-center bg-ink/25 p-4 backdrop-blur-sm"
+      class="fixed inset-0 z-50 flex items-center justify-center bg-shade/40 p-4 backdrop-blur-sm"
       @click.self="showCreate = false"
     >
       <div
@@ -764,7 +764,7 @@ onMounted(async () => {
     <!-- Sala de teleconsulta -->
     <div
       v-if="roomAppt && joinInfo"
-      class="fixed inset-0 z-50 flex items-center justify-center bg-ink/70 p-4 backdrop-blur-sm"
+      class="fixed inset-0 z-50 flex items-center justify-center bg-shade/70 p-4 backdrop-blur-sm"
     >
       <div class="w-full max-w-3xl">
         <div class="mb-3 flex items-center justify-between text-white">

@@ -117,7 +117,7 @@ const highlights = [
       <!-- Marca -->
       <div class="relative flex items-center gap-3">
         <div
-          class="flex h-11 w-11 items-center justify-center rounded-control bg-white/70 shadow-soft backdrop-blur"
+          class="flex h-11 w-11 items-center justify-center rounded-control bg-white/70 dark:bg-white/10 shadow-soft backdrop-blur"
         >
           <svg
             class="h-6 w-9 text-primary-strong"
@@ -152,10 +152,10 @@ const highlights = [
           <li
             v-for="(h, i) in highlights"
             :key="h.label"
-            class="flex items-start gap-3 rounded-card border border-white/60 bg-white/55 p-3.5 shadow-soft backdrop-blur-sm animate-slide-up"
+            class="flex items-start gap-3 rounded-card border border-white/60 dark:border-white/10 bg-white/55 dark:bg-white/10 p-3.5 shadow-soft backdrop-blur-sm animate-slide-up"
             :class="`stagger-${i + 1}`"
           >
-            <div class="section-icon bg-white/70 text-primary-strong">
+            <div class="section-icon bg-white/70 dark:bg-white/10 text-primary-strong">
               <component :is="h.icon" :size="18" :stroke-width="1.9" />
             </div>
             <div>

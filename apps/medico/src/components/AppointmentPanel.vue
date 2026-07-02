@@ -282,7 +282,7 @@ onMounted(load)
               (a.status === 'SCHEDULED' || a.status === 'CONFIRMED') &&
               a.telemedicineStatus !== 'ENDED'
             "
-            class="flex items-center gap-1 rounded-control bg-primary-strong px-2.5 py-1.5 text-xs font-medium text-white transition-smooth hover:opacity-90 disabled:opacity-50"
+            class="flex items-center gap-1 rounded-control bg-primary-strong px-2.5 py-1.5 text-xs font-medium text-white dark:text-app transition-smooth hover:opacity-90 disabled:opacity-50"
             :disabled="joining === a.id"
             @click="enterRoom(a)"
           >
@@ -327,7 +327,7 @@ onMounted(load)
     <!-- Sala de teleconsulta -->
     <div
       v-if="roomAppt && joinInfo"
-      class="fixed inset-0 z-50 flex items-center justify-center bg-ink/70 p-4 backdrop-blur-sm"
+      class="fixed inset-0 z-50 flex items-center justify-center bg-shade/70 p-4 backdrop-blur-sm"
     >
       <div class="w-full max-w-3xl">
         <div class="mb-3 text-white">

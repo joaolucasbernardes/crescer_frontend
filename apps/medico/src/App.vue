@@ -2,11 +2,13 @@
 import { computed, ref } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
-import { Users, Calendar, ShieldCheck, LogOut, Menu, X } from 'lucide-vue-next'
+import { useTheme } from '@/composables/theme'
+import { Users, Calendar, ShieldCheck, LogOut, Menu, Moon, X } from 'lucide-vue-next'
 
 const auth = useAuthStore()
 const router = useRouter()
 const route = useRoute()
+const { dark, toggle } = useTheme()
 
 const showChrome = computed(() => route.name !== 'login')
 const mobileSidebarOpen = ref(false)
@@ -82,7 +84,7 @@ function closeMobileSidebar() {
       <!-- Overlay mobile -->
       <div
         v-if="mobileSidebarOpen"
-        class="fixed inset-0 z-40 bg-ink/25 backdrop-blur-sm lg:hidden"
+        class="fixed inset-0 z-40 bg-shade/40 backdrop-blur-sm lg:hidden"
         @click="closeMobileSidebar"
       />
 
@@ -147,7 +149,11 @@ function closeMobileSidebar() {
               />
               <span
                 class="flex h-7 w-7 items-center justify-center rounded-lg transition-smooth"
-                :class="route.path.startsWith(item.to) ? 'bg-white/70' : 'group-hover:bg-line/60'"
+                :class="
+                  route.path.startsWith(item.to)
+                    ? 'bg-white/70 dark:bg-white/10'
+                    : 'group-hover:bg-line/60'
+                "
               >
                 <component
                   :is="item.icon"
@@ -190,6 +196,28 @@ function closeMobileSidebar() {
               <p class="truncate text-xs text-muted">{{ auth.user.email }}</p>
             </div>
           </div>
+          <button
+            class="mb-1 flex w-full items-center justify-between gap-3 rounded-control px-3 py-2.5 text-sm font-medium text-muted transition-smooth hover:bg-surface/70 hover:text-ink"
+            type="button"
+            role="switch"
+            :aria-checked="dark"
+            @click="toggle"
+          >
+            <span class="flex items-center gap-3">
+              <Moon :size="18" :stroke-width="1.8" />
+              Modo escuro
+            </span>
+            <span
+              class="relative h-5 w-9 shrink-0 rounded-pill transition-smooth"
+              :class="dark ? 'bg-primary' : 'bg-line-strong'"
+              aria-hidden="true"
+            >
+              <span
+                class="absolute left-0.5 top-0.5 h-4 w-4 rounded-pill bg-white shadow-soft transition-transform duration-200"
+                :class="dark ? 'translate-x-4' : ''"
+              />
+            </span>
+          </button>
           <button
             class="flex w-full items-center gap-3 rounded-control px-3 py-2.5 text-sm font-medium text-muted transition-smooth hover:bg-danger-soft hover:text-danger"
             @click="logout"

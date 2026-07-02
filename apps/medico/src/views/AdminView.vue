@@ -243,7 +243,7 @@ onMounted(loadUsers)
   <section class="mx-auto max-w-5xl px-6 py-8 lg:px-8">
     <!-- Header-hero -->
     <header
-      class="relative mb-6 overflow-hidden rounded-xl border border-white/60 gradient-hero p-6 shadow-card animate-slide-up"
+      class="relative mb-6 overflow-hidden rounded-xl border border-white/60 dark:border-white/10 gradient-hero p-6 shadow-card animate-slide-up"
     >
       <svg
         class="pointer-events-none absolute -right-4 -top-6 h-40 w-72 text-primary opacity-30"
@@ -262,7 +262,7 @@ onMounted(loadUsers)
       </svg>
       <div class="relative flex items-center gap-4">
         <div
-          class="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-white/70 text-primary-strong shadow-soft backdrop-blur"
+          class="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-white/70 dark:bg-white/10 text-primary-strong shadow-soft backdrop-blur"
         >
           <ShieldCheck :size="26" />
         </div>
@@ -293,7 +293,7 @@ onMounted(loadUsers)
           class="flex shrink-0 items-center gap-1.5 rounded-pill border px-3.5 py-2 text-sm font-medium transition-smooth whitespace-nowrap"
           :class="
             active === t.key
-              ? [t.tint, 'border-white/70 text-primary-strong shadow-soft']
+              ? [t.tint, 'border-white/70 dark:border-white/15 text-primary-strong shadow-soft']
               : 'border-line bg-surface/60 text-muted hover:bg-surface hover:text-ink'
           "
           @click="selectTab(t.key)"
@@ -356,7 +356,7 @@ onMounted(loadUsers)
                 class="badge border transition-smooth"
                 :class="
                   userForm.roles.includes(r)
-                    ? [roleTint[r], 'border-white/70 shadow-soft']
+                    ? [roleTint[r], 'border-white/70 dark:border-white/15 shadow-soft']
                     : 'border-line bg-surface text-muted hover:text-ink'
                 "
                 @click="toggleFormRole(r)"
@@ -464,7 +464,7 @@ onMounted(loadUsers)
                 class="badge border transition-smooth"
                 :class="
                   editRoles.includes(r)
-                    ? [roleTint[r], 'border-white/70 shadow-soft']
+                    ? [roleTint[r], 'border-white/70 dark:border-white/15 shadow-soft']
                     : 'border-line bg-surface text-muted hover:text-ink'
                 "
                 @click="toggleEditRole(r)"

@@ -222,7 +222,7 @@ onMounted(load)
           <div class="flex items-center justify-between">
             <span class="text-xs font-medium text-muted">{{ t.label }}</span>
             <span
-              class="flex h-7 w-7 items-center justify-center rounded-lg bg-white/70 text-primary-strong"
+              class="flex h-7 w-7 items-center justify-center rounded-lg bg-white/70 dark:bg-white/10 text-primary-strong"
             >
               <component :is="t.icon" :size="14" />
             </span>
