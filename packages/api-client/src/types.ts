@@ -280,11 +280,22 @@ export interface ScheduleAppointmentInput {
   reason?: string
 }
 
+// Quem escreveu: a equipe da clínica ou o responsável pelo app da família (RN-16).
+export type SenderKind = 'CLINIC' | 'GUARDIAN'
+
 export interface Message {
   id: string
   content: string
+  senderKind: SenderKind
   authorId: string
+  authorName: string
   createdAt: string
+  readByClinicAt: string | null
+  readByGuardianAt: string | null
+}
+
+export interface UnreadCount {
+  count: number
 }
 
 export interface EducationalContent {
