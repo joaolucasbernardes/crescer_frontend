@@ -213,7 +213,7 @@ onMounted(load)
             </button>
           </div>
           <p
-            v-if="form.modality === 'TELEMEDICINE' && !auth.isDoctor"
+            v-if="form.modality === 'TELEMEDICINE' && !auth.isDoctor && !auth.isAdmin"
             class="mt-1.5 text-xs text-danger"
           >
             A teleconsulta precisa ser agendada por um médico (o anfitrião da sala).
