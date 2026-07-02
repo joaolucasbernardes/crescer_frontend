@@ -71,11 +71,11 @@ function leave() {
 </script>
 
 <template>
-  <div class="overflow-hidden rounded-card bg-ink shadow-elevated">
-    <div class="relative aspect-[3/4] w-full bg-ink sm:aspect-video">
+  <div class="overflow-hidden rounded-card bg-shade shadow-elevated">
+    <div class="relative aspect-[3/4] w-full bg-shade sm:aspect-video">
       <video
         ref="remoteVideo"
-        class="h-full w-full bg-ink object-cover"
+        class="h-full w-full bg-shade object-cover"
         autoplay
         playsinline
       ></video>
@@ -102,14 +102,14 @@ function leave() {
 
       <video
         ref="localVideo"
-        class="absolute bottom-3 right-3 h-24 w-20 rounded-control border border-white/20 bg-ink object-cover shadow-soft sm:h-28 sm:w-44"
+        class="absolute bottom-3 right-3 h-24 w-20 rounded-control border border-white/20 bg-shade object-cover shadow-soft sm:h-28 sm:w-44"
         autoplay
         playsinline
         muted
       ></video>
     </div>
 
-    <div class="flex items-center justify-center gap-3 bg-ink px-4 py-3">
+    <div class="flex items-center justify-center gap-3 bg-shade px-4 py-3">
       <button
         type="button"
         class="flex h-11 w-11 items-center justify-center rounded-full text-white transition-smooth"

@@ -7,10 +7,12 @@ import { useAuthStore } from '@/stores/auth'
 import { fetchChildren } from '@/services/caderneta'
 import type { GuardianChild } from '@/types/guardian'
 import { ageLabel, initialOf } from '@/utils/format'
-import { ChevronRight, LogOut, Users } from 'lucide-vue-next'
+import { useTheme } from '@/composables/theme'
+import { ChevronRight, LogOut, Moon, Sun, Users } from 'lucide-vue-next'
 
 const auth = useAuthStore()
 const router = useRouter()
+const { dark, toggle } = useTheme()
 
 const children = ref<GuardianChild[]>([])
 const loading = ref(true)
@@ -75,10 +77,22 @@ onMounted(load)
           {{ firstName }}
         </h1>
       </div>
-      <button class="btn-ghost" type="button" @click="logout">
-        <LogOut class="h-4 w-4" />
-        <span>Sair</span>
-      </button>
+      <div class="flex items-center gap-2">
+        <button
+          class="btn-ghost px-2.5"
+          type="button"
+          :aria-pressed="dark"
+          :aria-label="dark ? 'Desativar modo escuro' : 'Ativar modo escuro'"
+          @click="toggle"
+        >
+          <Sun v-if="dark" class="h-4 w-4" />
+          <Moon v-else class="h-4 w-4" />
+        </button>
+        <button class="btn-ghost" type="button" @click="logout">
+          <LogOut class="h-4 w-4" />
+          <span>Sair</span>
+        </button>
+      </div>
     </header>
 
     <h2 class="mt-8 text-sm font-semibold tracking-wide text-muted uppercase">Seus filhos</h2>

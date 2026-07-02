@@ -567,7 +567,7 @@ onMounted(load)
                       </p>
                       <span
                         v-if="dayHint(a.scheduledAt)"
-                        class="rounded-pill bg-primary-strong px-2 py-0.5 text-[0.65rem] font-semibold uppercase tracking-wide text-white"
+                        class="rounded-pill bg-primary-strong px-2 py-0.5 text-[0.65rem] font-semibold uppercase tracking-wide text-white dark:text-app"
                       >
                         {{ dayHint(a.scheduledAt) }}
                       </span>

@@ -14,8 +14,11 @@ import {
   type ChartOptions,
 } from 'chart.js'
 import type { GrowthCurve, Measurement, MeasurementType } from '@crescer/api'
+import { useTheme } from '@/composables/theme'
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Filler, Tooltip, Legend)
+
+const { dark } = useTheme()
 
 const props = defineProps<{
   curve: GrowthCurve
@@ -31,10 +34,11 @@ const unitByType: Record<MeasurementType, string> = {
 }
 
 // Percentis mais centrais recebem mais destaque; P50 é a mediana de referência.
+// Canvas não herda CSS: as cores acompanham o tema pelo estado reativo.
 function lineColor(percentile: number): string {
-  if (percentile === 50) return '#34618e'
+  if (percentile === 50) return dark.value ? '#8fb4e3' : '#34618e'
   if (percentile === 15 || percentile === 85) return '#a9d6be'
-  return '#d4dde8'
+  return dark.value ? '#334154' : '#d4dde8'
 }
 
 const reducedMotion =
@@ -65,37 +69,49 @@ const chartData = computed<ChartData<'line'>>(() => {
   return { datasets: [...percentileLines, childPoints] }
 })
 
-const chartOptions = computed<ChartOptions<'line'>>(() => ({
-  responsive: true,
-  maintainAspectRatio: false,
-  animation: reducedMotion ? false : { duration: 900 },
-  interaction: { intersect: false, mode: 'nearest' },
-  scales: {
-    x: {
-      type: 'linear',
-      title: { display: true, text: 'idade (meses)' },
-      ticks: { maxTicksLimit: 8 },
-      grid: { color: '#eef2f7' },
-    },
-    y: {
-      title: { display: true, text: unitByType[props.curve.type] },
-      grid: { color: '#eef2f7' },
-    },
-  },
-  plugins: {
-    legend: {
-      display: true,
-      position: 'bottom',
-      labels: { boxWidth: 10, boxHeight: 10, usePointStyle: true, font: { size: 11 } },
-    },
-    tooltip: {
-      callbacks: {
-        title: (items) => `${Math.round(Number(items[0].parsed.x))} meses`,
-        label: (item) => `${item.dataset.label}: ${item.parsed.y} ${unitByType[props.curve.type]}`,
+const chartOptions = computed<ChartOptions<'line'>>(() => {
+  const axisColor = dark.value ? '#8fa0b5' : '#6b7686'
+  const gridColor = dark.value ? 'rgba(255, 255, 255, 0.07)' : '#eef2f7'
+  return {
+    responsive: true,
+    maintainAspectRatio: false,
+    animation: reducedMotion ? false : { duration: 900 },
+    interaction: { intersect: false, mode: 'nearest' },
+    scales: {
+      x: {
+        type: 'linear',
+        title: { display: true, text: 'idade (meses)', color: axisColor },
+        ticks: { maxTicksLimit: 8, color: axisColor },
+        grid: { color: gridColor },
+      },
+      y: {
+        title: { display: true, text: unitByType[props.curve.type], color: axisColor },
+        ticks: { color: axisColor },
+        grid: { color: gridColor },
       },
     },
-  },
-}))
+    plugins: {
+      legend: {
+        display: true,
+        position: 'bottom',
+        labels: {
+          boxWidth: 10,
+          boxHeight: 10,
+          usePointStyle: true,
+          font: { size: 11 },
+          color: axisColor,
+        },
+      },
+      tooltip: {
+        callbacks: {
+          title: (items) => `${Math.round(Number(items[0].parsed.x))} meses`,
+          label: (item) =>
+            `${item.dataset.label}: ${item.parsed.y} ${unitByType[props.curve.type]}`,
+        },
+      },
+    },
+  }
+})
 </script>
 
 <template>

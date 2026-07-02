@@ -37,7 +37,7 @@ async function submit() {
     <div class="mb-8 flex flex-col items-center text-center animate-slide-up">
       <div
         class="flex h-16 w-16 items-center justify-center rounded-card shadow-glow-primary"
-        style="background: linear-gradient(135deg, var(--color-primary-strong), #4d80b7)"
+        style="background: linear-gradient(135deg, var(--color-action), #4d80b7)"
       >
         <svg viewBox="0 0 48 48" class="h-9 w-9" fill="none" aria-hidden="true">
           <path

@@ -126,11 +126,11 @@ onBeforeUnmount(() => {
     </header>
 
     <!-- Prévia da câmera -->
-    <div class="overflow-hidden rounded-card bg-ink shadow-soft">
+    <div class="overflow-hidden rounded-card bg-shade shadow-soft">
       <div class="relative aspect-[3/4] w-full sm:aspect-video">
         <video
           ref="previewVideo"
-          class="h-full w-full bg-ink object-cover"
+          class="h-full w-full bg-shade object-cover"
           autoplay
           playsinline
           muted

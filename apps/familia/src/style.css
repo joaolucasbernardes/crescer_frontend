@@ -1,5 +1,8 @@
 @import 'tailwindcss';
 
+/* O modo escuro liga por classe (chave na interface), não pela media query do sistema. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 /*
  * Design system do Crescer (claude.md §9). Pastéis intencionais em superfícies e acentos;
  * texto clínico sempre em tinta de alto contraste (grafite sobre claro, contraste AA).
@@ -11,10 +14,12 @@
   --color-app: #f7f9fc; /* fundo da aplicação — névoa fria suave */
   --color-surface: #ffffff; /* cartões e superfícies */
   --color-surface-muted: #f4f7fb; /* superfície rebaixada (cabeçalhos de tabela, trilhos) */
+  --color-shade: #141a23; /* vídeo e scrims — escuro nos dois temas */
 
   /* --- Primário (azul sereno) --- */
   --color-primary: #8fb4e3; /* ação — azul-periwinkle sereno */
   --color-primary-strong: #34618e; /* contraste/texto — azul profundo */
+  --color-action: #34618e; /* base dos botões sólidos — igual nos dois temas */
   --color-sky: #bcd6f5; /* azul pastel claro — superfícies e badges */
   --color-sky-soft: #eaf2fd; /* azul pastel clareadíssimo — fundos tingidos */
 
@@ -81,6 +86,60 @@
 }
 
 @layer base {
+  /*
+   * Modo escuro: noite azul-grafite, não preto. Os fundos guardam a temperatura fria da marca,
+   * os pastéis viram acentos luminosos e as superfícies tingidas escurecem mantendo o matiz.
+   * Texto clínico segue em alto contraste (AA) — agora tinta clara sobre fundo escuro.
+   */
+  .dark {
+    --color-app: #0f141c;
+    --color-surface: #161e29;
+    --color-surface-muted: #1c2634;
+    --color-shade: #0b0f16;
+
+    --color-primary: #8fb4e3;
+    --color-primary-strong: #a9c8ef; /* o azul de texto clareia para continuar legível */
+    --color-sky: #2b3f5b;
+    --color-sky-soft: #1d2c40;
+
+    --color-secondary: #a9d6be;
+    --color-mint-soft: #1a2e24;
+    --color-accent: #f4cbb4;
+    --color-peach-soft: #31261d;
+    --color-highlight: #cfc4e8;
+    --color-lavender-soft: #272138;
+    --color-butter: #f6e3a3;
+    --color-butter-soft: #2f2918;
+    --color-rose: #f0c4c0;
+    --color-rose-soft: #332221;
+
+    --color-success: #8fd3a8;
+    --color-success-soft: #17301f;
+    --color-warning: #f0c873;
+    --color-warning-soft: #322a15;
+    --color-danger: #e8968f;
+    --color-danger-soft: #341f1d;
+
+    --color-ink: #e7edf5;
+    --color-ink-soft: #c2cddc;
+    --color-muted: #8fa0b5;
+    --color-line: #263140;
+    --color-line-strong: #334154;
+
+    --color-sidebar: #131a24;
+    --color-sidebar-active: #1d2a3b;
+    --color-glass: rgba(15, 20, 28, 0.72);
+    --color-glass-border: rgba(255, 255, 255, 0.07);
+
+    /* No escuro a elevação vem de sombra mais funda, não de brilho. */
+    --shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.3), 0 6px 16px rgba(0, 0, 0, 0.35);
+    --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.35), 0 12px 28px rgba(0, 0, 0, 0.4);
+    --shadow-elevated: 0 2px 6px rgba(0, 0, 0, 0.35), 0 18px 40px rgba(0, 0, 0, 0.5);
+    --shadow-glow-primary: 0 6px 22px rgba(143, 180, 227, 0.18);
+
+    color-scheme: dark;
+  }
+
   body {
     margin: 0;
     min-height: 100svh;
@@ -302,7 +361,7 @@
 
 /* --- Gradientes de ação --- */
 @utility gradient-primary {
-  background: linear-gradient(135deg, var(--color-primary-strong) 0%, #4d80b7 100%);
+  background: linear-gradient(135deg, var(--color-action) 0%, #4d80b7 100%);
 }
 @utility gradient-hero {
   background:
@@ -365,7 +424,8 @@
 
   /* Tile de estatística: superfície tingida, sem peso visual de borda dura. */
   .stat-tile {
-    @apply relative overflow-hidden rounded-card border border-white/60 p-4 shadow-soft transition-smooth;
+    @apply relative overflow-hidden rounded-card border p-4 shadow-soft transition-smooth;
+    border-color: var(--color-glass-border);
   }
   .stat-tile:hover {
     box-shadow: var(--shadow-card);
@@ -380,7 +440,7 @@
   /* Botões. */
   .btn-primary {
     @apply inline-flex items-center justify-center gap-2 rounded-control px-4 py-2.5 text-sm font-semibold text-white shadow-soft transition-smooth;
-    background: linear-gradient(135deg, var(--color-primary-strong) 0%, #4d80b7 100%);
+    background: linear-gradient(135deg, var(--color-action) 0%, #4d80b7 100%);
   }
   .btn-primary:hover {
     box-shadow: var(--shadow-glow-primary);
@@ -415,6 +475,40 @@
   .badge {
     @apply inline-flex items-center gap-1.5 rounded-pill px-3 py-1 text-xs font-medium;
   }
+}
+
+/* === Modo escuro: fundos e tintas pastéis reescritos em tons noturnos. ===
+ * Fora de @layer de propósito: regra sem camada vence as utilities sem depender de ordem. */
+.dark .app-canvas {
+  background-image:
+    radial-gradient(60rem 40rem at 85% -10%, rgba(143, 180, 227, 0.1), transparent 60%),
+    radial-gradient(50rem 38rem at -5% 5%, rgba(207, 196, 232, 0.08), transparent 55%),
+    radial-gradient(48rem 36rem at 50% 115%, rgba(169, 214, 190, 0.07), transparent 55%);
+}
+.dark .gradient-hero {
+  background:
+    radial-gradient(70rem 50rem at 80% -20%, rgba(143, 180, 227, 0.16), transparent 55%),
+    radial-gradient(55rem 45rem at 5% 10%, rgba(246, 227, 163, 0.08), transparent 50%),
+    radial-gradient(60rem 50rem at 50% 120%, rgba(207, 196, 232, 0.14), transparent 55%),
+    linear-gradient(160deg, #16202e 0%, #1d2030 45%, #29231d 80%, #182620 100%);
+}
+.dark .tint-blue {
+  background-image: linear-gradient(135deg, #1a2534 0%, #1e2d44 100%);
+}
+.dark .tint-mint {
+  background-image: linear-gradient(135deg, #18291f 0%, #1c3227 100%);
+}
+.dark .tint-peach {
+  background-image: linear-gradient(135deg, #2d231b 0%, #342920 100%);
+}
+.dark .tint-lavender {
+  background-image: linear-gradient(135deg, #242035 0%, #2b2540 100%);
+}
+.dark .tint-butter {
+  background-image: linear-gradient(135deg, #2c2617 0%, #332c1a 100%);
+}
+.dark .tint-rose {
+  background-image: linear-gradient(135deg, #2f201e 0%, #372624 100%);
 }
 
 /* Respeitar prefers-reduced-motion (§9.4). */
