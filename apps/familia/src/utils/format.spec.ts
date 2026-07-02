@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ageLabel, formatDate, initialOf } from './format'
+import { ageLabel, formatDate, formatDateTime, initialOf } from './format'
 
 describe('ageLabel', () => {
   const now = new Date('2026-07-01T12:00:00')
@@ -29,6 +29,18 @@ describe('formatDate', () => {
   it('returns a dash for empty or invalid input', () => {
     expect(formatDate(null)).toBe('—')
     expect(formatDate('não-é-data')).toBe('—')
+  })
+})
+
+describe('formatDateTime', () => {
+  it('formats an ISO instant as short local date and time', () => {
+    // Instante com fuso explícito: a formatação depende do fuso local, então checamos o formato.
+    expect(formatDateTime('2026-07-01T14:30:00Z')).toMatch(/^\d{2}\/\d{2},?\s\d{2}:\d{2}$/)
+  })
+
+  it('returns a dash for empty or invalid input', () => {
+    expect(formatDateTime(null)).toBe('—')
+    expect(formatDateTime('não-é-data')).toBe('—')
   })
 })
 

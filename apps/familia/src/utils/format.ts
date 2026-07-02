@@ -8,6 +8,19 @@ export function formatDate(iso: string | null | undefined): string {
   return date.toLocaleDateString('pt-BR')
 }
 
+/** Instante ISO (UTC) → data e hora locais curtas (dd/mm, hh:mm). Vazio vira '—'. */
+export function formatDateTime(iso: string | null | undefined): string {
+  if (!iso) return '—'
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return '—'
+  return date.toLocaleString('pt-BR', {
+    day: '2-digit',
+    month: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+}
+
 /**
  * Idade da criança em texto acolhedor a partir da data de nascimento: "recém-nascido", "3 meses",
  * "1 ano e 2 meses". Calcula anos/meses relativos a {@link now} (injetável para testes).

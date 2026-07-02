@@ -1,0 +1,165 @@
+<script setup lang="ts">
+import { nextTick, onMounted, ref } from 'vue'
+import { AxiosError } from 'axios'
+import type { Message } from '@crescer/api'
+import { fetchMessages, sendMessage } from '@/services/messages'
+import { formatDateTime } from '@/utils/format'
+import { LoaderCircle, Send, ShieldAlert } from 'lucide-vue-next'
+
+const props = defineProps<{ childId: string }>()
+// Abrir a conversa marca as mensagens da equipe como lidas no backend; avisa o pai para zerar o badge.
+const emit = defineEmits<{ read: [] }>()
+
+const messages = ref<Message[]>([])
+const loading = ref(true)
+const error = ref('')
+const sendError = ref('')
+const draft = ref('')
+const sending = ref(false)
+
+const listEnd = ref<HTMLElement | null>(null)
+const input = ref<HTMLTextAreaElement | null>(null)
+
+function messageFrom(e: unknown): string {
+  const err = e as AxiosError
+  if (err.response?.status === 404) return 'Conversa não encontrada.'
+  if (err.response?.status === 401) return 'Sua sessão expirou. Entre novamente.'
+  return 'Não foi possível carregar os recados. Verifique a conexão e tente de novo.'
+}
+
+async function scrollToEnd() {
+  await nextTick()
+  listEnd.value?.scrollIntoView({ block: 'end' })
+}
+
+async function load() {
+  loading.value = true
+  error.value = ''
+  try {
+    messages.value = await fetchMessages(props.childId)
+    emit('read')
+    await scrollToEnd()
+  } catch (e) {
+    error.value = messageFrom(e)
+  } finally {
+    loading.value = false
+  }
+}
+
+async function send() {
+  const content = draft.value.trim()
+  if (!content || sending.value) return
+  sending.value = true
+  sendError.value = ''
+  try {
+    const created = await sendMessage(props.childId, content)
+    messages.value.push(created)
+    draft.value = ''
+    await scrollToEnd()
+    input.value?.focus()
+  } catch (e) {
+    sendError.value = messageFrom(e)
+  } finally {
+    sending.value = false
+  }
+}
+
+onMounted(load)
+</script>
+
+<template>
+  <div class="animate-fade-in">
+    <!-- Canal assíncrono, não é teleconsulta nem emergência (claude.md §8). -->
+    <div
+      class="mb-4 flex items-start gap-2.5 rounded-card border border-line bg-butter-soft px-4 py-3"
+    >
+      <ShieldAlert class="mt-0.5 h-4 w-4 shrink-0 text-warning" />
+      <p class="text-xs leading-relaxed text-ink-soft">
+        Canal de recados com o consultório, respondido em horário comercial.
+        <strong>Em uma emergência, ligue para o consultório ou vá ao pronto-atendimento.</strong>
+      </p>
+    </div>
+
+    <!-- Carregando -->
+    <div v-if="loading" class="flex flex-col items-center py-10 text-muted">
+      <LoaderCircle class="h-6 w-6 animate-spin text-primary" />
+      <p class="mt-3 text-sm">Carregando os recados…</p>
+    </div>
+
+    <!-- Erro na carga inicial -->
+    <div v-else-if="error" class="surface-card p-6 text-center">
+      <p class="text-sm text-ink">{{ error }}</p>
+      <button class="btn-ghost mt-4" type="button" @click="load">Tentar de novo</button>
+    </div>
+
+    <template v-else>
+      <div
+        class="max-h-[56vh] space-y-3 overflow-y-auto pr-1"
+        role="log"
+        aria-live="polite"
+        aria-label="Conversa com o consultório"
+      >
+        <p v-if="!messages.length" class="surface-card p-6 text-center text-sm text-muted">
+          Ainda não há recados. Escreva abaixo para falar com o consultório.
+        </p>
+
+        <div
+          v-for="m in messages"
+          :key="m.id"
+          class="flex"
+          :class="m.senderKind === 'GUARDIAN' ? 'justify-end' : 'justify-start'"
+        >
+          <div
+            class="max-w-[82%] rounded-card px-4 py-2.5 shadow-soft"
+            :class="
+              m.senderKind === 'GUARDIAN'
+                ? 'gradient-primary text-white'
+                : 'border border-line bg-surface text-ink'
+            "
+          >
+            <p
+              v-if="m.senderKind === 'CLINIC'"
+              class="mb-0.5 text-xs font-semibold text-primary-strong"
+            >
+              {{ m.authorName }}
+            </p>
+            <p class="whitespace-pre-wrap text-sm leading-relaxed">{{ m.content }}</p>
+            <p
+              class="nums-tabular mt-1 text-[11px]"
+              :class="m.senderKind === 'GUARDIAN' ? 'text-white/70' : 'text-muted'"
+            >
+              {{ formatDateTime(m.createdAt) }}
+              <span v-if="m.senderKind === 'GUARDIAN' && m.readByClinicAt"> · lida</span>
+            </p>
+          </div>
+        </div>
+        <div ref="listEnd" />
+      </div>
+
+      <form class="mt-4 flex items-end gap-2" @submit.prevent="send">
+        <label for="msg-input" class="sr-only">Escrever recado</label>
+        <textarea
+          id="msg-input"
+          ref="input"
+          v-model="draft"
+          rows="1"
+          maxlength="5000"
+          placeholder="Escrever recado…"
+          class="field max-h-32 flex-1 resize-none"
+          @keydown.enter.exact.prevent="send"
+        />
+        <button
+          type="submit"
+          class="btn-primary shrink-0"
+          :disabled="sending || !draft.trim()"
+          aria-label="Enviar recado"
+        >
+          <LoaderCircle v-if="sending" class="h-4 w-4 animate-spin" />
+          <Send v-else class="h-4 w-4" />
+          <span>Enviar</span>
+        </button>
+      </form>
+      <p v-if="sendError" class="mt-2 text-xs text-danger">{{ sendError }}</p>
+    </template>
+  </div>
+</template>

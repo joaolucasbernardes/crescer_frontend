@@ -19,21 +19,32 @@ import {
   fetchMilestones,
   fetchVaccineStatus,
 } from '@/services/caderneta'
+import { fetchUnreadMessages } from '@/services/messages'
 import type { GuardianChild } from '@/types/guardian'
 import { ageLabel, formatDate } from '@/utils/format'
 import GrowthChart from '@/components/GrowthChart.vue'
-import { ArrowLeft, Syringe, TrendingUp, Sparkles, LoaderCircle } from 'lucide-vue-next'
+import MessageThread from '@/components/MessageThread.vue'
+import {
+  ArrowLeft,
+  Syringe,
+  TrendingUp,
+  Sparkles,
+  MessageCircle,
+  LoaderCircle,
+} from 'lucide-vue-next'
 
 const props = defineProps<{ id: string }>()
 const router = useRouter()
 
-type Tab = 'vacinas' | 'crescimento' | 'desenvolvimento'
+type Tab = 'vacinas' | 'crescimento' | 'desenvolvimento' | 'recados'
 const tab = ref<Tab>('vacinas')
 const tabs: { key: Tab; label: string; icon: typeof Syringe }[] = [
   { key: 'vacinas', label: 'Vacinas', icon: Syringe },
   { key: 'crescimento', label: 'Crescimento', icon: TrendingUp },
   { key: 'desenvolvimento', label: 'Marcos', icon: Sparkles },
+  { key: 'recados', label: 'Recados', icon: MessageCircle },
 ]
+const unreadMessages = ref(0)
 
 const child = ref<GuardianChild | null>(null)
 const vaccines = ref<DoseStatusLine[]>([])
@@ -101,6 +112,10 @@ async function load() {
     }
     vaccines.value = vax
     milestones.value = marcos
+    // Não bloqueia a caderneta: o indicador de recados carrega em paralelo e falha em silêncio.
+    fetchUnreadMessages(props.id)
+      .then((n) => (unreadMessages.value = n))
+      .catch(() => {})
     await loadGrowth()
   } catch (e) {
     error.value = messageFrom(e)
@@ -170,12 +185,19 @@ onMounted(load)
           type="button"
           role="tab"
           :aria-selected="tab === t.key"
-          class="flex flex-1 items-center justify-center gap-1.5 rounded-[0.6rem] px-2 py-2 text-sm font-medium transition-smooth"
+          class="flex flex-1 items-center justify-center gap-1 rounded-[0.6rem] px-1.5 py-2 text-xs font-medium whitespace-nowrap transition-smooth"
           :class="tab === t.key ? 'bg-surface text-primary-strong shadow-soft' : 'text-muted'"
           @click="tab = t.key"
         >
-          <component :is="t.icon" class="h-4 w-4" />
+          <component :is="t.icon" class="h-4 w-4 shrink-0" />
           <span>{{ t.label }}</span>
+          <span
+            v-if="t.key === 'recados' && unreadMessages"
+            class="nums-tabular inline-flex min-w-[1.05rem] items-center justify-center rounded-pill bg-danger px-1 text-[10px] leading-none font-semibold text-white"
+            :aria-label="`${unreadMessages} não lidas`"
+          >
+            {{ unreadMessages }}
+          </span>
         </button>
       </nav>
 
@@ -254,7 +276,7 @@ onMounted(load)
       </section>
 
       <!-- Desenvolvimento -->
-      <section v-else class="mt-5 animate-fade-in">
+      <section v-else-if="tab === 'desenvolvimento'" class="mt-5 animate-fade-in">
         <ul v-if="milestones.length" class="space-y-2">
           <li
             v-for="m in milestones"
@@ -283,6 +305,11 @@ onMounted(load)
           Cada criança tem seu ritmo. "Vale atenção" é só um lembrete para conversar com o pediatra
           — não é um diagnóstico.
         </p>
+      </section>
+
+      <!-- Recados -->
+      <section v-else class="mt-5">
+        <MessageThread :child-id="props.id" @read="unreadMessages = 0" />
       </section>
     </template>
   </div>
