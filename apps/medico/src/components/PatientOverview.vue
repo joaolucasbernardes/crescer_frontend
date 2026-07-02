@@ -25,8 +25,10 @@ const props = defineProps<{ patientId: string }>()
 
 const weight = ref<Measurement[]>([])
 const height = ref<Measurement[]>([])
+const head = ref<Measurement[]>([])
 const weightCurve = ref<GrowthCurve | null>(null)
 const heightCurve = ref<GrowthCurve | null>(null)
+const headCurve = ref<GrowthCurve | null>(null)
 const allMeasures = ref<Measurement[]>([])
 const loading = ref(true)
 const error = ref('')
@@ -124,17 +126,21 @@ async function load() {
   loading.value = true
   error.value = ''
   try {
-    const [w, h, wc, hc, all] = await Promise.all([
+    const [w, h, hd, wc, htc, hdc, all] = await Promise.all([
       getMeasurementSeries(props.patientId, 'WEIGHT'),
       getMeasurementSeries(props.patientId, 'HEIGHT'),
+      getMeasurementSeries(props.patientId, 'HEAD_CIRCUMFERENCE'),
       getGrowthReference(props.patientId, 'WEIGHT'),
       getGrowthReference(props.patientId, 'HEIGHT'),
+      getGrowthReference(props.patientId, 'HEAD_CIRCUMFERENCE'),
       listMeasurements(props.patientId),
     ])
     weight.value = w
     height.value = h
+    head.value = hd
     weightCurve.value = wc
-    heightCurve.value = hc
+    heightCurve.value = htc
+    headCurve.value = hdc
     allMeasures.value = all
   } catch {
     error.value = 'Não foi possível carregar o resumo.'
@@ -327,6 +333,22 @@ onMounted(load)
               :measurements="height"
               :reference="heightCurve"
               :label="curveLabels.HEIGHT"
+            />
+          </div>
+          <!-- Perímetro cefálico ocupa a linha inteira: relevante sobretudo até os 2 anos. -->
+          <div class="surface-card p-5 hover-lift md:col-span-2">
+            <div class="mb-3 flex items-center gap-2">
+              <component
+                :is="curveIcons.HEAD_CIRCUMFERENCE"
+                :size="14"
+                class="text-primary-strong"
+              />
+              <h3 class="text-sm font-semibold text-ink">{{ curveLabels.HEAD_CIRCUMFERENCE }}</h3>
+            </div>
+            <GrowthChart
+              :measurements="head"
+              :reference="headCurve"
+              :label="curveLabels.HEAD_CIRCUMFERENCE"
             />
           </div>
         </div>
