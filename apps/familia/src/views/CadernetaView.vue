@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { AxiosError } from 'axios'
 import type {
+  Appointment,
   DoseStatus,
   DoseStatusLine,
   GrowthCurve,
@@ -20,28 +21,34 @@ import {
   fetchVaccineStatus,
 } from '@/services/caderneta'
 import { fetchUnreadMessages } from '@/services/messages'
+import { fetchAppointments } from '@/services/appointments'
 import type { GuardianChild } from '@/types/guardian'
-import { ageLabel, formatDate } from '@/utils/format'
+import { ageLabel, formatDate, formatDateTime } from '@/utils/format'
 import GrowthChart from '@/components/GrowthChart.vue'
 import MessageThread from '@/components/MessageThread.vue'
+// Carrega o vídeo (livekit-client, pesado) só quando o responsável entra numa teleconsulta.
+const WaitingRoom = defineAsyncComponent(() => import('@/components/WaitingRoom.vue'))
 import {
   ArrowLeft,
   Syringe,
   TrendingUp,
   Sparkles,
   MessageCircle,
+  CalendarDays,
+  Video,
   LoaderCircle,
 } from 'lucide-vue-next'
 
 const props = defineProps<{ id: string }>()
 const router = useRouter()
 
-type Tab = 'vacinas' | 'crescimento' | 'desenvolvimento' | 'recados'
+type Tab = 'vacinas' | 'crescimento' | 'desenvolvimento' | 'consultas' | 'recados'
 const tab = ref<Tab>('vacinas')
 const tabs: { key: Tab; label: string; icon: typeof Syringe }[] = [
   { key: 'vacinas', label: 'Vacinas', icon: Syringe },
   { key: 'crescimento', label: 'Crescimento', icon: TrendingUp },
   { key: 'desenvolvimento', label: 'Marcos', icon: Sparkles },
+  { key: 'consultas', label: 'Consultas', icon: CalendarDays },
   { key: 'recados', label: 'Recados', icon: MessageCircle },
 ]
 const unreadMessages = ref(0)
@@ -89,6 +96,37 @@ const vaccineSummary = computed(() => {
   return { overdue, applied, total: vaccines.value.length }
 })
 
+// --- Consultas / teleconsulta ---
+const appointments = ref<Appointment[]>([])
+const roomAppt = ref<Appointment | null>(null)
+
+const apptStatusLabel: Record<Appointment['status'], string> = {
+  SCHEDULED: 'Agendada',
+  CONFIRMED: 'Confirmada',
+  CANCELLED: 'Cancelada',
+  COMPLETED: 'Concluída',
+}
+
+const sortedAppointments = computed(() =>
+  [...appointments.value].sort((a, b) => b.scheduledAt.localeCompare(a.scheduledAt)),
+)
+
+function canJoinTele(a: Appointment): boolean {
+  return (
+    a.modality === 'TELEMEDICINE' &&
+    (a.status === 'SCHEDULED' || a.status === 'CONFIRMED') &&
+    a.telemedicineStatus !== 'ENDED' &&
+    a.telemedicineStatus !== 'CANCELLED'
+  )
+}
+
+function closeRoom() {
+  roomAppt.value = null
+  fetchAppointments(props.id)
+    .then((a) => (appointments.value = a))
+    .catch(() => {})
+}
+
 function messageFrom(e: unknown): string {
   const err = e as AxiosError
   if (err.response?.status === 404) return 'Criança não encontrada.'
@@ -112,9 +150,12 @@ async function load() {
     }
     vaccines.value = vax
     milestones.value = marcos
-    // Não bloqueia a caderneta: o indicador de recados carrega em paralelo e falha em silêncio.
+    // Não bloqueia a caderneta: recados e consultas carregam em paralelo e falham em silêncio.
     fetchUnreadMessages(props.id)
       .then((n) => (unreadMessages.value = n))
+      .catch(() => {})
+    fetchAppointments(props.id)
+      .then((a) => (appointments.value = a))
       .catch(() => {})
     await loadGrowth()
   } catch (e) {
@@ -177,15 +218,18 @@ onMounted(load)
     </div>
 
     <template v-else>
-      <!-- Abas -->
-      <nav class="mt-6 flex gap-1 rounded-control bg-surface-muted p-1" role="tablist">
+      <!-- Abas (roláveis no celular) -->
+      <nav
+        class="mt-6 flex gap-1 overflow-x-auto rounded-control bg-surface-muted p-1"
+        role="tablist"
+      >
         <button
           v-for="t in tabs"
           :key="t.key"
           type="button"
           role="tab"
           :aria-selected="tab === t.key"
-          class="flex flex-1 items-center justify-center gap-1 rounded-[0.6rem] px-1.5 py-2 text-xs font-medium whitespace-nowrap transition-smooth"
+          class="flex flex-none items-center justify-center gap-1 rounded-[0.6rem] px-3 py-2 text-xs font-medium whitespace-nowrap transition-smooth"
           :class="tab === t.key ? 'bg-surface text-primary-strong shadow-soft' : 'text-muted'"
           @click="tab = t.key"
         >
@@ -198,6 +242,13 @@ onMounted(load)
           >
             {{ unreadMessages }}
           </span>
+          <span
+            v-else-if="
+              t.key === 'consultas' && appointments.some((a) => a.telemedicineStatus === 'LIVE')
+            "
+            class="h-2 w-2 shrink-0 rounded-full bg-success"
+            aria-label="Teleconsulta ao vivo"
+          />
         </button>
       </nav>
 
@@ -307,10 +358,73 @@ onMounted(load)
         </p>
       </section>
 
+      <!-- Consultas -->
+      <section v-else-if="tab === 'consultas'" class="mt-5 animate-fade-in">
+        <ul v-if="sortedAppointments.length" class="space-y-2">
+          <li
+            v-for="a in sortedAppointments"
+            :key="a.id"
+            class="surface-card p-3.5"
+            :class="{ 'opacity-70': a.status === 'CANCELLED' }"
+          >
+            <div class="flex items-start justify-between gap-3">
+              <div class="min-w-0">
+                <p class="nums-tabular font-medium text-ink">{{ formatDateTime(a.scheduledAt) }}</p>
+                <p v-if="a.reason" class="mt-0.5 truncate text-sm text-muted">{{ a.reason }}</p>
+                <div class="mt-1 flex flex-wrap items-center gap-1.5">
+                  <span
+                    v-if="a.modality === 'TELEMEDICINE'"
+                    class="inline-flex items-center gap-1 rounded-pill bg-sky-soft px-2 py-0.5 text-[0.7rem] font-medium text-primary-strong"
+                  >
+                    <Video class="h-3 w-3" /> Telemedicina
+                  </span>
+                  <span v-if="a.professionalName" class="text-[0.7rem] text-muted">
+                    {{ a.professionalName }}
+                  </span>
+                </div>
+              </div>
+              <span class="badge shrink-0 bg-surface-muted text-muted">
+                {{ apptStatusLabel[a.status] }}
+              </span>
+            </div>
+
+            <button
+              v-if="canJoinTele(a)"
+              class="btn-primary mt-3 w-full"
+              type="button"
+              @click="roomAppt = a"
+            >
+              <Video class="h-4 w-4" />
+              {{
+                a.telemedicineStatus === 'LIVE'
+                  ? 'Entrar na teleconsulta'
+                  : 'Entrar (sala de espera)'
+              }}
+            </button>
+          </li>
+        </ul>
+        <p v-else class="surface-card p-6 text-center text-sm text-muted">
+          Nenhuma consulta agendada por enquanto.
+        </p>
+      </section>
+
       <!-- Recados -->
-      <section v-else class="mt-5">
+      <section v-else-if="tab === 'recados'" class="mt-5">
         <MessageThread :child-id="props.id" @read="unreadMessages = 0" />
       </section>
     </template>
+
+    <!-- Sala de espera / teleconsulta (tela cheia) -->
+    <div v-if="roomAppt" class="fixed inset-0 z-50 overflow-y-auto bg-app px-5 pb-16 pt-6">
+      <div class="mx-auto w-full max-w-lg">
+        <WaitingRoom
+          :child-id="props.id"
+          :appointment-id="roomAppt.id"
+          :child-name="child?.fullName"
+          :scheduled-at="roomAppt.scheduledAt"
+          @leave="closeRoom"
+        />
+      </div>
+    </div>
   </div>
 </template>
