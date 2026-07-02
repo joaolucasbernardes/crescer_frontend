@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { AxiosError } from 'axios'
 import type { Relationship } from '@crescer/api'
@@ -15,6 +15,17 @@ const router = useRouter()
 const children = ref<GuardianChild[]>([])
 const loading = ref(true)
 const error = ref('')
+
+// Saudação pelo horário local — o app abre várias vezes ao dia; que ele cumprimente direito.
+const greeting = (() => {
+  const hour = new Date().getHours()
+  if (hour < 12) return 'Bom dia,'
+  if (hour < 18) return 'Boa tarde,'
+  return 'Boa noite,'
+})()
+
+// Só o primeiro nome: é uma saudação, não um cadastro.
+const firstName = computed(() => auth.user?.name?.trim().split(/\s+/)[0] ?? 'responsável')
 
 const relationshipLabel: Record<Relationship, string> = {
   MOTHER: 'Mãe',
@@ -53,13 +64,15 @@ onMounted(load)
 </script>
 
 <template>
-  <div class="mx-auto min-h-svh w-full max-w-lg px-5 pb-16 pt-8">
+  <div
+    class="mx-auto min-h-svh w-full max-w-lg px-5 pb-[calc(4rem+env(safe-area-inset-bottom))] pt-[calc(2rem+env(safe-area-inset-top))]"
+  >
     <!-- Cabeçalho -->
     <header class="flex items-start justify-between">
       <div>
-        <p class="text-sm text-muted">Olá,</p>
+        <p class="text-sm text-muted">{{ greeting }}</p>
         <h1 class="font-display text-2xl font-semibold text-primary-strong">
-          {{ auth.user?.name ?? 'responsável' }}
+          {{ firstName }}
         </h1>
       </div>
       <button class="btn-ghost" type="button" @click="logout">
