@@ -2,7 +2,7 @@
 import { nextTick, onMounted, onUnmounted, ref } from 'vue'
 import { AxiosError } from 'axios'
 import type { Message } from '@crescer/api'
-import { fetchMessages, sendMessage } from '@/services/messages'
+import { fetchMessageImage, fetchMessages, sendMessage } from '@/services/messages'
 import { formatDateTime } from '@/utils/format'
 import { LoaderCircle, Send, ShieldAlert } from 'lucide-vue-next'
 
@@ -25,8 +25,32 @@ const pane = ref<HTMLElement | null>(null)
 const listEnd = ref<HTMLElement | null>(null)
 const input = ref<HTMLTextAreaElement | null>(null)
 
+// Imagens já baixadas (messageId → object URL) e a imagem aberta em tela cheia.
+const imageUrls = ref<Record<string, string>>({})
+const lightbox = ref('')
+
 let timer: ReturnType<typeof setInterval> | null = null
 let refreshing = false
+
+// Baixa as imagens que ainda não estão em cache (o header de auth exige buscar por blob).
+function loadImages(list: Message[]) {
+  for (const m of list) {
+    if (m.hasImage && imageUrls.value[m.id] === undefined) {
+      imageUrls.value[m.id] = '' // reserva, evita rebaixar enquanto carrega
+      fetchMessageImage(props.childId, m.id)
+        .then((url) => {
+          imageUrls.value[m.id] = url
+        })
+        .catch(() => {
+          delete imageUrls.value[m.id]
+        })
+    }
+  }
+}
+
+function openLightbox(id: string) {
+  if (imageUrls.value[id]) lightbox.value = imageUrls.value[id]
+}
 
 function messageFrom(e: unknown): string {
   const err = e as AxiosError
@@ -59,6 +83,7 @@ async function refresh(initial = false) {
     const prev = messages.value.length
     const data = await fetchMessages(props.childId)
     messages.value = data
+    loadImages(data)
     emit('read')
     if (stick && (initial || data.length > prev)) await scrollToEnd()
   } catch (e) {
@@ -101,6 +126,7 @@ onMounted(async () => {
 onUnmounted(() => {
   if (timer) clearInterval(timer)
   document.removeEventListener('visibilitychange', poll)
+  Object.values(imageUrls.value).forEach((u) => u && URL.revokeObjectURL(u))
 })
 </script>
 
@@ -164,7 +190,28 @@ onUnmounted(() => {
             >
               {{ m.authorName }}
             </p>
-            <p class="whitespace-pre-wrap text-sm leading-relaxed">{{ m.content }}</p>
+            <button
+              v-if="m.hasImage"
+              type="button"
+              class="mb-1.5 block overflow-hidden rounded-control"
+              @click="openLightbox(m.id)"
+            >
+              <img
+                v-if="imageUrls[m.id]"
+                :src="imageUrls[m.id]"
+                alt="Imagem enviada pelo consultório"
+                class="max-h-60 cursor-zoom-in rounded-control object-cover"
+              />
+              <span
+                v-else
+                class="flex h-32 w-44 items-center justify-center rounded-control bg-black/10 text-xs text-muted"
+              >
+                carregando imagem…
+              </span>
+            </button>
+            <p v-if="m.content" class="whitespace-pre-wrap text-sm leading-relaxed">
+              {{ m.content }}
+            </p>
             <p
               class="nums-tabular mt-1 text-[11px]"
               :class="m.senderKind === 'GUARDIAN' ? 'text-white/70' : 'text-muted'"
@@ -202,5 +249,22 @@ onUnmounted(() => {
       </form>
       <p v-if="sendError" class="mt-2 text-xs text-danger">{{ sendError }}</p>
     </template>
+
+    <!-- Imagem em tela cheia (no body, para escapar de transform/overflow de ancestrais). -->
+    <Teleport to="body">
+      <div
+        v-if="lightbox"
+        class="fixed inset-0 z-50 flex items-center justify-center bg-shade/80 p-5 backdrop-blur-sm"
+        role="dialog"
+        aria-modal="true"
+        @click="lightbox = ''"
+      >
+        <img
+          :src="lightbox"
+          alt="Imagem da conversa em tamanho cheio"
+          class="max-h-full max-w-full rounded-card object-contain shadow-elevated"
+        />
+      </div>
+    </Teleport>
   </div>
 </template>
