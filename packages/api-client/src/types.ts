@@ -322,6 +322,32 @@ export interface UnreadCount {
   count: number
 }
 
+// --- Notificações do painel do médico (feed agregado da clínica) ---
+
+// Mensagem do responsável ainda não lida pela equipe, resumida para o balão do dock.
+export interface UnreadMessageNotification {
+  messageId: string
+  patientId: string
+  patientName: string
+  authorName: string
+  snippet: string
+  createdAt: string
+}
+
+// Teleconsulta na janela de entrada (ou já no ar): lembrete persistente no dock.
+export interface TelemedicineNotification {
+  appointmentId: string
+  patientId: string
+  patientName: string
+  scheduledAt: string
+  status: TelemedicineStatus
+}
+
+export interface NotificationsResponse {
+  unreadMessages: UnreadMessageNotification[]
+  telemedicineToday: TelemedicineNotification[]
+}
+
 export interface EducationalContent {
   code: string
   title: string

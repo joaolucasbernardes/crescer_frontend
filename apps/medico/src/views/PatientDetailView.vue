@@ -17,7 +17,7 @@ import { archivePatient, exportPatientData, getPatient } from '@/services/patien
 import { listAllergies } from '@/services/safety'
 import { unreadMessageCount } from '@/services/messages'
 import { useAuthStore } from '@/stores/auth'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { AxiosError } from 'axios'
 import type { Allergy, ApiError, Patient } from '@/types/api'
 import { formatAge, formatDate } from '@/utils/format'
@@ -44,6 +44,7 @@ import {
 const props = defineProps<{ id: string }>()
 const auth = useAuthStore()
 const router = useRouter()
+const route = useRoute()
 
 const patient = ref<Patient | null>(null)
 const allergies = ref<Allergy[]>([])
@@ -110,7 +111,18 @@ const tabs: { key: TabKey; label: string; icon: typeof LayoutDashboard; tint: st
   { key: 'attachments', label: 'Anexos', icon: Paperclip, tint: 'tint-lavender' },
   { key: 'education', label: 'Conteúdo', icon: GraduationCap, tint: 'tint-butter' },
 ]
-const active = ref<TabKey>('overview')
+// A aba inicial pode vir na URL (?tab=messages), usada pelo balão de nova mensagem para abrir a
+// conversa direto. Reagir à query também cobre o clique com o mesmo paciente já aberto.
+function resolveTab(value: unknown): TabKey {
+  return tabs.some((t) => t.key === value) ? (value as TabKey) : 'overview'
+}
+const active = ref<TabKey>(resolveTab(route.query.tab))
+watch(
+  () => route.query.tab,
+  (value) => {
+    active.value = resolveTab(value)
+  },
+)
 
 const ageDays = computed(() => {
   if (!patient.value) return 0

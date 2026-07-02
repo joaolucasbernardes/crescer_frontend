@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useTheme } from '@/composables/theme'
+import NotificationDock from '@/components/NotificationDock.vue'
 import { Users, Calendar, ShieldCheck, LogOut, Menu, Moon, X } from 'lucide-vue-next'
 
 const auth = useAuthStore()
@@ -263,6 +264,9 @@ function closeMobileSidebar() {
           <router-view />
         </main>
       </div>
+
+      <!-- Avisos de mensagem e teleconsulta, sobrepostos no canto inferior direito. -->
+      <NotificationDock />
     </template>
 
     <!-- Tela de login: sem sidebar, full-screen -->
