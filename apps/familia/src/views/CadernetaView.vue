@@ -342,7 +342,16 @@ onMounted(load)
       </div>
     </header>
 
-    <main class="mx-auto w-full max-w-lg px-5 pt-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))]">
+    <!-- Na aba Recados a própria seção reserva o espaço do menu, para o campo de escrever
+         terminar colado nele — sem o respiro padrão das outras abas. -->
+    <main
+      class="mx-auto w-full max-w-lg px-5 pt-4"
+      :class="
+        tab === 'recados' && !loading && !error
+          ? 'pb-0'
+          : 'pb-[calc(6.5rem+env(safe-area-inset-bottom))]'
+      "
+    >
       <!-- Carregando (primeira carga) -->
       <div v-if="loading" class="mt-10 flex flex-col items-center text-muted">
         <LoaderCircle class="h-7 w-7 animate-spin text-primary" />
@@ -637,8 +646,11 @@ onMounted(load)
           </p>
         </section>
 
-        <!-- Recados -->
-        <section v-else-if="tab === 'recados'">
+        <!-- Recados: altura exata da tela (menos cabeçalho e menu) — o chat preenche tudo -->
+        <section
+          v-else-if="tab === 'recados'"
+          class="flex min-h-[18rem] flex-col h-[calc(100dvh-9.25rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))]"
+        >
           <MessageThread :child-id="props.id" @read="unreadMessages = 0" />
         </section>
       </template>

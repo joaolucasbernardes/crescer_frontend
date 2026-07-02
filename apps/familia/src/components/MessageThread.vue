@@ -105,10 +105,11 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="animate-fade-in">
+  <!-- Ocupa a altura que o pai der: banner e formulário fixos, a conversa rola no meio. -->
+  <div class="flex h-full min-h-0 flex-col animate-fade-in">
     <!-- Canal assíncrono, não é teleconsulta nem emergência (claude.md §8). -->
     <div
-      class="mb-4 flex items-start gap-2.5 rounded-card border border-line bg-butter-soft px-4 py-3"
+      class="mb-3 flex shrink-0 items-start gap-2.5 rounded-card border border-line bg-butter-soft px-4 py-3"
     >
       <ShieldAlert class="mt-0.5 h-4 w-4 shrink-0 text-warning" />
       <p class="text-xs leading-relaxed text-ink-soft">
@@ -118,7 +119,7 @@ onUnmounted(() => {
     </div>
 
     <!-- Carregando -->
-    <div v-if="loading" class="flex flex-col items-center py-10 text-muted">
+    <div v-if="loading" class="flex flex-1 flex-col items-center justify-center py-10 text-muted">
       <LoaderCircle class="h-6 w-6 animate-spin text-primary" />
       <p class="mt-3 text-sm">Carregando os recados…</p>
     </div>
@@ -132,11 +133,13 @@ onUnmounted(() => {
     <template v-else>
       <div
         ref="pane"
-        class="max-h-[56vh] space-y-3 overflow-y-auto pr-1"
+        class="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pr-1"
         role="log"
         aria-live="polite"
         aria-label="Conversa com o consultório"
       >
+        <!-- Conversa curta fica ancorada embaixo, junto do campo de escrever — como num chat. -->
+        <div class="flex-1" aria-hidden="true"></div>
         <p v-if="!messages.length" class="surface-card p-6 text-center text-sm text-muted">
           Ainda não há recados. Escreva abaixo para falar com o consultório.
         </p>
@@ -174,7 +177,7 @@ onUnmounted(() => {
         <div ref="listEnd" />
       </div>
 
-      <form class="mt-4 flex items-end gap-2" @submit.prevent="send">
+      <form class="mt-3 flex shrink-0 items-end gap-2" @submit.prevent="send">
         <label for="msg-input" class="sr-only">Escrever recado</label>
         <textarea
           id="msg-input"
