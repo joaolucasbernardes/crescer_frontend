@@ -45,3 +45,9 @@ export function getEmail(): string | null {
   const email = decodePayload()?.email
   return typeof email === 'string' ? email : null
 }
+
+/** Id do usuário logado (claim "sub" do token). Usado, ex., para se atribuir como médico da consulta. */
+export function getUserId(): string | null {
+  const sub = decodePayload()?.sub
+  return typeof sub === 'string' ? sub : null
+}

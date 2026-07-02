@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { defineAsyncComponent, onMounted, ref } from 'vue'
 import {
   cancelAppointment,
   completeAppointment,
@@ -7,17 +7,74 @@ import {
   listAppointments,
   scheduleAppointment,
 } from '@/services/appointments'
-import type { Appointment, AppointmentStatus } from '@/types/api'
+import { joinTelemedicine, endTelemedicine } from '@/services/telemedicine'
+import { getUserId } from '@/services/tokens'
+import { useAuthStore } from '@/stores/auth'
+// Vídeo (livekit-client) carregado sob demanda ao entrar na teleconsulta.
+const TelemedicineRoom = defineAsyncComponent(() => import('@/components/TelemedicineRoom.vue'))
+import type {
+  Appointment,
+  AppointmentModality,
+  AppointmentStatus,
+  TelemedicineJoin,
+} from '@/types/api'
 import { formatDateTime } from '@/utils/format'
-import { CalendarDays, Plus, Clock, CheckCircle, XCircle, CalendarCheck } from 'lucide-vue-next'
+import {
+  CalendarDays,
+  Plus,
+  Clock,
+  CheckCircle,
+  XCircle,
+  CalendarCheck,
+  Video,
+} from 'lucide-vue-next'
 
 const props = defineProps<{ patientId: string }>()
+const auth = useAuthStore()
 
 const appointments = ref<Appointment[]>([])
 const loading = ref(true)
 const error = ref('')
 const showForm = ref(false)
-const form = ref<{ scheduledAt: string; reason: string }>({ scheduledAt: '', reason: '' })
+const form = ref<{ scheduledAt: string; reason: string; modality: AppointmentModality }>({
+  scheduledAt: '',
+  reason: '',
+  modality: 'IN_PERSON',
+})
+
+// --- Teleconsulta ---
+const roomAppt = ref<Appointment | null>(null)
+const joinInfo = ref<TelemedicineJoin | null>(null)
+const joining = ref<string | null>(null)
+
+async function enterRoom(a: Appointment) {
+  joining.value = a.id
+  error.value = ''
+  try {
+    joinInfo.value = await joinTelemedicine(props.patientId, a.id)
+    roomAppt.value = a
+  } catch (e) {
+    error.value =
+      (e as { response?: { data?: { message?: string } } })?.response?.data?.message ??
+      'Não foi possível entrar na teleconsulta.'
+  } finally {
+    joining.value = null
+  }
+}
+
+async function endRoom() {
+  const a = roomAppt.value
+  roomAppt.value = null
+  joinInfo.value = null
+  if (a) {
+    try {
+      await endTelemedicine(props.patientId, a.id)
+    } catch {
+      // encerrar no servidor é best-effort; a sala já foi desconectada no cliente
+    }
+    await load()
+  }
+}
 
 const statusLabel: Record<AppointmentStatus, string> = {
   SCHEDULED: 'Agendado',
@@ -50,12 +107,18 @@ async function submit() {
     await scheduleAppointment(props.patientId, {
       scheduledAt: new Date(form.value.scheduledAt).toISOString(),
       reason: form.value.reason || undefined,
+      modality: form.value.modality,
+      // Na telemedicina, o médico logado é o responsável (anfitrião) pela sala.
+      professionalId:
+        form.value.modality === 'TELEMEDICINE' ? (getUserId() ?? undefined) : undefined,
     })
-    form.value = { scheduledAt: '', reason: '' }
+    form.value = { scheduledAt: '', reason: '', modality: 'IN_PERSON' }
     showForm.value = false
     await load()
-  } catch {
-    error.value = 'Não foi possível agendar.'
+  } catch (e) {
+    error.value =
+      (e as { response?: { data?: { message?: string } } })?.response?.data?.message ??
+      'Não foi possível agendar.'
   }
 }
 
@@ -122,6 +185,41 @@ onMounted(load)
           </div>
         </div>
         <div class="mt-4">
+          <span class="mb-1.5 block text-sm font-medium text-muted">Modalidade</span>
+          <div class="flex gap-1 rounded-control bg-surface-muted p-1">
+            <button
+              type="button"
+              class="flex flex-1 items-center justify-center gap-1.5 rounded-[0.6rem] px-2 py-2 text-sm font-medium transition-smooth"
+              :class="
+                form.modality === 'IN_PERSON'
+                  ? 'bg-surface text-primary-strong shadow-soft'
+                  : 'text-muted'
+              "
+              @click="form.modality = 'IN_PERSON'"
+            >
+              <CalendarCheck :size="15" /> Presencial
+            </button>
+            <button
+              type="button"
+              class="flex flex-1 items-center justify-center gap-1.5 rounded-[0.6rem] px-2 py-2 text-sm font-medium transition-smooth"
+              :class="
+                form.modality === 'TELEMEDICINE'
+                  ? 'bg-surface text-primary-strong shadow-soft'
+                  : 'text-muted'
+              "
+              @click="form.modality = 'TELEMEDICINE'"
+            >
+              <Video :size="15" /> Telemedicina
+            </button>
+          </div>
+          <p
+            v-if="form.modality === 'TELEMEDICINE' && !auth.isDoctor"
+            class="mt-1.5 text-xs text-danger"
+          >
+            A teleconsulta precisa ser agendada por um médico (o anfitrião da sala).
+          </p>
+        </div>
+        <div class="mt-4">
           <button
             class="gradient-primary hover-lift rounded-control px-5 py-2.5 text-sm font-medium text-white shadow-soft"
           >
@@ -169,9 +267,28 @@ onMounted(load)
           <div>
             <p class="nums-tabular font-medium text-ink">{{ formatDateTime(a.scheduledAt) }}</p>
             <p v-if="a.reason" class="mt-0.5 text-sm text-muted">{{ a.reason }}</p>
+            <span
+              v-if="a.modality === 'TELEMEDICINE'"
+              class="mt-1 inline-flex items-center gap-1 rounded-pill bg-sky-soft px-2 py-0.5 text-[0.7rem] font-medium text-primary-strong"
+            >
+              <Video :size="11" /> Telemedicina
+            </span>
           </div>
         </div>
         <div class="flex items-center gap-2">
+          <button
+            v-if="
+              a.modality === 'TELEMEDICINE' &&
+              (a.status === 'SCHEDULED' || a.status === 'CONFIRMED') &&
+              a.telemedicineStatus !== 'ENDED'
+            "
+            class="flex items-center gap-1 rounded-control bg-primary-strong px-2.5 py-1.5 text-xs font-medium text-white transition-smooth hover:opacity-90 disabled:opacity-50"
+            :disabled="joining === a.id"
+            @click="enterRoom(a)"
+          >
+            <Video :size="12" />
+            {{ a.telemedicineStatus === 'LIVE' ? 'Entrar' : 'Iniciar' }}
+          </button>
           <span
             class="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium"
             :class="statusConfig[a.status].bg"
@@ -206,5 +323,26 @@ onMounted(load)
         </div>
       </li>
     </ul>
+
+    <!-- Sala de teleconsulta -->
+    <div
+      v-if="roomAppt && joinInfo"
+      class="fixed inset-0 z-50 flex items-center justify-center bg-ink/70 p-4 backdrop-blur-sm"
+    >
+      <div class="w-full max-w-3xl">
+        <div class="mb-3 text-white">
+          <h3 class="font-display text-lg font-semibold">Teleconsulta</h3>
+          <p class="nums-tabular text-sm text-white/70">
+            {{ formatDateTime(roomAppt.scheduledAt) }}
+          </p>
+        </div>
+        <TelemedicineRoom
+          :server-url="joinInfo.serverUrl"
+          :token="joinInfo.token"
+          peer-label="o responsável"
+          @end="endRoom"
+        />
+      </div>
+    </div>
   </div>
 </template>
