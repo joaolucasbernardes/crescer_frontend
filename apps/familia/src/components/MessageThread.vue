@@ -4,7 +4,7 @@ import { AxiosError } from 'axios'
 import type { Message } from '@crescer/api'
 import { fetchMessageImage, fetchMessages, sendMessage } from '@/services/messages'
 import { formatDateTime } from '@/utils/format'
-import { LoaderCircle, Send, ShieldAlert } from 'lucide-vue-next'
+import { LoaderCircle, Send, ShieldAlert, Video } from 'lucide-vue-next'
 
 const props = defineProps<{ childId: string }>()
 // Abrir a conversa marca as mensagens da equipe como lidas no backend; avisa o pai para zerar o badge.
@@ -50,6 +50,20 @@ function loadImages(list: Message[]) {
 
 function openLightbox(id: string) {
   if (imageUrls.value[id]) lightbox.value = imageUrls.value[id]
+}
+
+// Primeira mensagem de um trecho trocado dentro de uma teleconsulta: abre o divisor da sessão.
+function isSessionStart(index: number): boolean {
+  const id = messages.value[index].telemedicineSessionId
+  if (!id) return false
+  return index === 0 || messages.value[index - 1].telemedicineSessionId !== id
+}
+
+function sessionLabel(iso: string): string {
+  const d = new Date(iso)
+  const date = d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })
+  const time = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+  return `Conversa durante a teleconsulta de ${date} às ${time}`
 }
 
 function messageFrom(e: unknown): string {
@@ -170,12 +184,19 @@ onUnmounted(() => {
           Ainda não há recados. Escreva abaixo para falar com o consultório.
         </p>
 
-        <div
-          v-for="m in messages"
-          :key="m.id"
-          class="flex"
-          :class="m.senderKind === 'GUARDIAN' ? 'justify-end' : 'justify-start'"
-        >
+        <template v-for="(m, i) in messages" :key="m.id">
+          <div v-if="isSessionStart(i)" class="flex justify-center py-0.5">
+            <span
+              class="tint-blue inline-flex items-center gap-1.5 rounded-pill border border-primary/25 px-3 py-1 text-xs font-medium text-primary-strong"
+            >
+              <Video class="h-3 w-3" />
+              {{ sessionLabel(m.createdAt) }}
+            </span>
+          </div>
+          <div
+            class="flex"
+            :class="m.senderKind === 'GUARDIAN' ? 'justify-end' : 'justify-start'"
+          >
           <div
             class="max-w-[82%] rounded-card px-4 py-2.5 shadow-soft"
             :class="
@@ -220,7 +241,8 @@ onUnmounted(() => {
               <span v-if="m.senderKind === 'GUARDIAN' && m.readByClinicAt"> · lida</span>
             </p>
           </div>
-        </div>
+          </div>
+        </template>
         <div ref="listEnd" />
       </div>
 

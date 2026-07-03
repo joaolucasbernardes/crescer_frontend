@@ -3,7 +3,7 @@ import { nextTick, onMounted, onUnmounted, ref } from 'vue'
 import { fetchMessageImage, listMessages, postImageMessage, postMessage } from '@/services/messages'
 import type { Message } from '@/types/api'
 import { formatDateTime } from '@/utils/format'
-import { ImagePlus, MessageSquare, Send, X } from 'lucide-vue-next'
+import { ImagePlus, MessageSquare, Send, Video, X } from 'lucide-vue-next'
 
 const props = defineProps<{ patientId: string }>()
 // Abrir a conversa marca as mensagens do responsável como lidas no backend; avisa o pai para o badge.
@@ -57,6 +57,20 @@ function dayLabel(iso: string): string {
 function isNewDay(index: number): boolean {
   if (index === 0) return true
   return dayLabel(messages.value[index].createdAt) !== dayLabel(messages.value[index - 1].createdAt)
+}
+
+// Primeira mensagem de um trecho trocado dentro de uma teleconsulta: abre o divisor da sessão.
+function isSessionStart(index: number): boolean {
+  const id = messages.value[index].telemedicineSessionId
+  if (!id) return false
+  return index === 0 || messages.value[index - 1].telemedicineSessionId !== id
+}
+
+function sessionLabel(iso: string): string {
+  const d = new Date(iso)
+  const date = d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })
+  const time = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+  return `Conversa durante a teleconsulta de ${date} às ${time}`
 }
 
 // Baixa as imagens que ainda não estão em cache (o header de auth exige buscar por blob).
@@ -244,6 +258,14 @@ onUnmounted(() => {
         <div v-if="isNewDay(i)" class="flex justify-center py-1">
           <span class="rounded-pill bg-surface-muted px-3 py-1 text-xs font-medium text-muted">
             {{ dayLabel(m.createdAt) }}
+          </span>
+        </div>
+        <div v-if="isSessionStart(i)" class="flex justify-center py-1.5">
+          <span
+            class="tint-blue inline-flex items-center gap-1.5 rounded-pill border border-primary/25 px-3 py-1 text-xs font-medium text-primary-strong"
+          >
+            <Video :size="13" />
+            {{ sessionLabel(m.createdAt) }}
           </span>
         </div>
         <div

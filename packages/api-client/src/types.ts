@@ -318,6 +318,8 @@ export interface Message {
   hasImage: boolean
   imageContentType: string | null
   imageSizeBytes: number | null
+  // Preenchido quando a mensagem foi trocada durante uma teleconsulta ao vivo (§8): agrupa o trecho.
+  telemedicineSessionId: string | null
   createdAt: string
   readByClinicAt: string | null
   readByGuardianAt: string | null
