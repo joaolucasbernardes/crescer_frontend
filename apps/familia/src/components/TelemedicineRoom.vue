@@ -116,12 +116,8 @@ function leave() {
 <template>
   <div
     ref="container"
-    class="bg-shade"
-    :class="
-      expanded
-        ? 'fixed inset-0 z-[60] flex flex-col'
-        : 'overflow-hidden rounded-card shadow-elevated'
-    "
+    class="overflow-hidden rounded-card bg-shade shadow-elevated"
+    :class="expanded ? 'fixed inset-3 z-[60] flex flex-col sm:inset-6' : 'relative'"
   >
     <div
       class="relative w-full bg-shade"

@@ -121,12 +121,8 @@ function end() {
 <template>
   <div
     ref="container"
-    class="bg-shade"
-    :class="
-      expanded
-        ? 'fixed inset-0 z-[60] flex flex-col'
-        : 'relative overflow-hidden rounded-card shadow-elevated'
-    "
+    class="overflow-hidden rounded-card bg-shade shadow-elevated"
+    :class="expanded ? 'fixed inset-3 z-[60] flex flex-col sm:inset-6' : 'relative'"
   >
     <!-- Vídeo remoto (grande) -->
     <div class="relative w-full bg-shade" :class="expanded ? 'min-h-0 flex-1' : 'aspect-video'">
