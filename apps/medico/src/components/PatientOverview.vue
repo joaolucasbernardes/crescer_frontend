@@ -16,6 +16,7 @@ import {
   Ruler,
   Weight,
   Activity,
+  Gauge,
   ClipboardList,
   Pencil,
   Trash2,
@@ -26,9 +27,11 @@ const props = defineProps<{ patientId: string }>()
 const weight = ref<Measurement[]>([])
 const height = ref<Measurement[]>([])
 const head = ref<Measurement[]>([])
+const bmi = ref<Measurement[]>([])
 const weightCurve = ref<GrowthCurve | null>(null)
 const heightCurve = ref<GrowthCurve | null>(null)
 const headCurve = ref<GrowthCurve | null>(null)
+const bmiCurve = ref<GrowthCurve | null>(null)
 const allMeasures = ref<Measurement[]>([])
 const loading = ref(true)
 const error = ref('')
@@ -38,18 +41,21 @@ const curveLabels: Record<MeasurementType, string> = {
   WEIGHT: 'Peso (kg)',
   HEIGHT: 'Estatura (cm)',
   HEAD_CIRCUMFERENCE: 'Perímetro cefálico (cm)',
+  BMI: 'IMC (kg/m²)',
 }
 
 const measureUnit: Record<MeasurementType, string> = {
   WEIGHT: 'kg',
   HEIGHT: 'cm',
   HEAD_CIRCUMFERENCE: 'cm',
+  BMI: 'kg/m²',
 }
 
 const measureTint: Record<MeasurementType, string> = {
   WEIGHT: 'bg-sky-soft text-primary-strong',
   HEIGHT: 'bg-mint-soft text-primary-strong',
   HEAD_CIRCUMFERENCE: 'bg-lavender-soft text-primary-strong',
+  BMI: 'bg-peach-soft text-primary-strong',
 }
 
 function formatMeasureDate(dateStr: string): string {
@@ -65,6 +71,7 @@ const curveIcons: Record<MeasurementType, typeof Weight> = {
   WEIGHT: Weight,
   HEIGHT: Ruler,
   HEAD_CIRCUMFERENCE: Activity,
+  BMI: Gauge,
 }
 
 // Última medida da série (maior idade) para os tiles de resumo.
@@ -126,21 +133,25 @@ async function load() {
   loading.value = true
   error.value = ''
   try {
-    const [w, h, hd, wc, htc, hdc, all] = await Promise.all([
+    const [w, h, hd, bm, wc, htc, hdc, bmc, all] = await Promise.all([
       getMeasurementSeries(props.patientId, 'WEIGHT'),
       getMeasurementSeries(props.patientId, 'HEIGHT'),
       getMeasurementSeries(props.patientId, 'HEAD_CIRCUMFERENCE'),
+      getMeasurementSeries(props.patientId, 'BMI'),
       getGrowthReference(props.patientId, 'WEIGHT'),
       getGrowthReference(props.patientId, 'HEIGHT'),
       getGrowthReference(props.patientId, 'HEAD_CIRCUMFERENCE'),
+      getGrowthReference(props.patientId, 'BMI'),
       listMeasurements(props.patientId),
     ])
     weight.value = w
     height.value = h
     head.value = hd
+    bmi.value = bm
     weightCurve.value = wc
     heightCurve.value = htc
     headCurve.value = hdc
+    bmiCurve.value = bmc
     allMeasures.value = all
   } catch {
     error.value = 'Não foi possível carregar o resumo.'
@@ -335,8 +346,8 @@ onMounted(load)
               :label="curveLabels.HEIGHT"
             />
           </div>
-          <!-- Perímetro cefálico ocupa a linha inteira: relevante sobretudo até os 2 anos. -->
-          <div class="surface-card p-5 hover-lift md:col-span-2">
+          <!-- Perímetro cefálico e IMC: relevantes sobretudo nos primeiros anos. -->
+          <div class="surface-card p-5 hover-lift">
             <div class="mb-3 flex items-center gap-2">
               <component
                 :is="curveIcons.HEAD_CIRCUMFERENCE"
@@ -350,6 +361,14 @@ onMounted(load)
               :reference="headCurve"
               :label="curveLabels.HEAD_CIRCUMFERENCE"
             />
+          </div>
+          <!-- IMC é calculado do peso e da estatura (não é digitado); só aparece onde há os dois. -->
+          <div class="surface-card p-5 hover-lift">
+            <div class="mb-3 flex items-center gap-2">
+              <component :is="curveIcons.BMI" :size="14" class="text-primary-strong" />
+              <h3 class="text-sm font-semibold text-ink">{{ curveLabels.BMI }}</h3>
+            </div>
+            <GrowthChart :measurements="bmi" :reference="bmiCurve" :label="curveLabels.BMI" />
           </div>
         </div>
 

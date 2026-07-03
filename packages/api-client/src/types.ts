@@ -46,7 +46,7 @@ export interface Patient {
   updatedAt: string
 }
 
-export type MeasurementType = 'WEIGHT' | 'HEIGHT' | 'HEAD_CIRCUMFERENCE'
+export type MeasurementType = 'WEIGHT' | 'HEIGHT' | 'HEAD_CIRCUMFERENCE' | 'BMI'
 
 export type GrowthClassification =
   'NORMAL' | 'ATTENTION_LOW' | 'ATTENTION_HIGH' | 'ALERT_LOW' | 'ALERT_HIGH'

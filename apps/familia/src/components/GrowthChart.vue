@@ -31,6 +31,7 @@ const unitByType: Record<MeasurementType, string> = {
   WEIGHT: 'kg',
   HEIGHT: 'cm',
   HEAD_CIRCUMFERENCE: 'cm',
+  BMI: 'kg/m²',
 }
 
 // Percentis mais centrais recebem mais destaque; P50 é a mediana de referência.
