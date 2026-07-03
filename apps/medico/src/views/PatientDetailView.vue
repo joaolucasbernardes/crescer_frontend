@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import AllergyPanel from '@/components/AllergyPanel.vue'
 import AppointmentPanel from '@/components/AppointmentPanel.vue'
 import AttachmentPanel from '@/components/AttachmentPanel.vue'
@@ -39,6 +39,7 @@ import {
   Archive,
   AlertTriangle,
   Lock,
+  X,
 } from 'lucide-vue-next'
 
 const props = defineProps<{ id: string }>()
@@ -93,7 +94,6 @@ type TabKey =
   | 'vaccines'
   | 'appointments'
   | 'guardians'
-  | 'messages'
   | 'attachments'
   | 'education'
 
@@ -107,22 +107,30 @@ const tabs: { key: TabKey; label: string; icon: typeof LayoutDashboard; tint: st
   { key: 'vaccines', label: 'Vacinas', icon: Syringe, tint: 'tint-peach' },
   { key: 'appointments', label: 'Agenda', icon: CalendarDays, tint: 'tint-peach' },
   { key: 'guardians', label: 'Responsáveis', icon: UserCheck, tint: 'tint-mint' },
-  { key: 'messages', label: 'Mensagens', icon: MessageSquare, tint: 'tint-blue' },
   { key: 'attachments', label: 'Anexos', icon: Paperclip, tint: 'tint-lavender' },
   { key: 'education', label: 'Conteúdo', icon: GraduationCap, tint: 'tint-butter' },
 ]
-// A aba inicial pode vir na URL (?tab=messages), usada pelo balão de nova mensagem para abrir a
-// conversa direto. Reagir à query também cobre o clique com o mesmo paciente já aberto.
 function resolveTab(value: unknown): TabKey {
   return tabs.some((t) => t.key === value) ? (value as TabKey) : 'overview'
 }
 const active = ref<TabKey>(resolveTab(route.query.tab))
+
+// Mensagens saíram das abas: agora abrem num popup pelo balão flutuante. O link do balão de
+// notificação (?tab=messages) e o clique com o paciente já aberto passam a abrir o chat.
+const chatOpen = ref(route.query.tab === 'messages')
 watch(
   () => route.query.tab,
   (value) => {
-    active.value = resolveTab(value)
+    if (value === 'messages') chatOpen.value = true
+    else active.value = resolveTab(value)
   },
 )
+
+function onKeydown(e: KeyboardEvent) {
+  if (e.key === 'Escape' && chatOpen.value) chatOpen.value = false
+}
+onMounted(() => document.addEventListener('keydown', onKeydown))
+onUnmounted(() => document.removeEventListener('keydown', onKeydown))
 
 const ageDays = computed(() => {
   if (!patient.value) return 0
@@ -349,13 +357,6 @@ watch(() => props.id, load)
             <component :is="t.icon" :size="16" />
           </span>
           <span class="truncate">{{ t.label }}</span>
-          <span
-            v-if="t.key === 'messages' && unreadMessages"
-            class="nums-tabular ml-auto inline-flex min-w-[1.25rem] items-center justify-center rounded-pill bg-danger px-1.5 text-[11px] font-semibold text-white"
-            :aria-label="`${unreadMessages} não lidas`"
-          >
-            {{ unreadMessages }}
-          </span>
         </button>
       </nav>
 
@@ -390,14 +391,56 @@ watch(() => props.id, load)
         <VaccinationTab v-else-if="active === 'vaccines'" :patient-id="patient.id" />
         <AppointmentPanel v-else-if="active === 'appointments'" :patient-id="patient.id" />
         <GuardianPanel v-else-if="active === 'guardians'" :patient-id="patient.id" />
-        <MessagePanel
-          v-else-if="active === 'messages'"
-          :patient-id="patient.id"
-          @read="unreadMessages = 0"
-        />
         <AttachmentPanel v-else-if="active === 'attachments'" :patient-id="patient.id" />
         <EducationPanel v-else-if="active === 'education'" :patient-id="patient.id" />
       </div>
+
+      <!-- Chat flutuante: substitui a antiga aba Mensagens. Abre a conversa num popup. -->
+      <button
+        type="button"
+        class="fixed right-4 top-20 z-40 flex h-14 w-14 items-center justify-center rounded-full gradient-primary text-white shadow-elevated transition-smooth hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-strong lg:right-8"
+        :aria-label="unreadMessages ? `Mensagens (${unreadMessages} não lidas)` : 'Mensagens'"
+        @click="chatOpen = true"
+      >
+        <MessageSquare :size="22" />
+        <!-- Bolinha vermelha de não lidas. -->
+        <span
+          v-if="unreadMessages"
+          class="absolute right-0.5 top-0.5 h-3.5 w-3.5 rounded-full bg-danger ring-2 ring-app"
+          aria-hidden="true"
+        />
+      </button>
     </div>
+
+    <!-- Popup de mensagens: fundo do painel em blur, fecha ao clicar fora ou no Esc. -->
+    <Teleport to="body">
+      <Transition
+        enter-active-class="transition-opacity duration-200 motion-reduce:transition-none"
+        enter-from-class="opacity-0"
+        leave-active-class="transition-opacity duration-200 motion-reduce:transition-none"
+        leave-to-class="opacity-0"
+      >
+        <div
+          v-if="chatOpen && patient"
+          class="fixed inset-0 z-50 flex items-center justify-center bg-shade/40 p-4 backdrop-blur-md sm:p-6"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Mensagens"
+          @click.self="chatOpen = false"
+        >
+          <div class="relative w-full max-w-lg animate-slide-up">
+            <button
+              type="button"
+              class="absolute right-3 top-3 z-10 flex h-8 w-8 items-center justify-center rounded-control text-muted transition-smooth hover:bg-line/60 hover:text-ink"
+              aria-label="Fechar mensagens"
+              @click="chatOpen = false"
+            >
+              <X :size="16" />
+            </button>
+            <MessagePanel :patient-id="patient.id" @read="unreadMessages = 0" />
+          </div>
+        </div>
+      </Transition>
+    </Teleport>
   </section>
 </template>
