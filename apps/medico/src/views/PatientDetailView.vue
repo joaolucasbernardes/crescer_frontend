@@ -428,7 +428,7 @@ watch(() => props.id, load)
           aria-label="Mensagens"
           @click.self="chatOpen = false"
         >
-          <div class="relative w-full max-w-lg animate-slide-up">
+          <div class="relative w-full max-w-2xl animate-slide-up">
             <button
               type="button"
               class="absolute right-3 top-3 z-10 flex h-8 w-8 items-center justify-center rounded-control text-muted transition-smooth hover:bg-line/60 hover:text-ink"

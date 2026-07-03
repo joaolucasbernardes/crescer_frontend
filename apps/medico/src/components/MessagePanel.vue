@@ -99,12 +99,18 @@ function nearBottom(): boolean {
   return el.scrollHeight - el.scrollTop - el.clientHeight < 80
 }
 
+function stickToBottom() {
+  const el = pane.value
+  if (el) el.scrollTop = el.scrollHeight
+}
+
 async function scrollToEnd() {
   await nextTick()
   // Ajustar o scrollTop do próprio painel é mais confiável que scrollIntoView (que mexeria em
-  // ancestrais e, no popup/modal, poderia não levar até o fim).
-  const el = pane.value
-  if (el) el.scrollTop = el.scrollHeight
+  // ancestrais). Uma segunda passada no próximo frame garante o fim exato mesmo quando o layout
+  // ainda assenta (animação de entrada das bolhas, fontes, imagens que acabaram de dimensionar).
+  stickToBottom()
+  requestAnimationFrame(stickToBottom)
 }
 
 async function refresh(initial = false) {
@@ -221,7 +227,7 @@ onUnmounted(() => {
 <template>
   <div
     class="flex flex-col overflow-hidden"
-    :class="embedded ? 'h-full bg-surface' : 'surface-card h-[70vh] min-h-[26rem] p-0'"
+    :class="embedded ? 'h-full bg-surface' : 'surface-card h-[82vh] min-h-[28rem] p-0'"
   >
     <!-- Cabeçalho -->
     <header class="flex items-center gap-2.5 border-b border-line px-5 py-4">
@@ -251,14 +257,14 @@ onUnmounted(() => {
     <div
       v-else
       ref="pane"
-      class="flex-1 space-y-3 overflow-y-auto px-5 py-4"
+      class="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-5 py-4"
       role="log"
       aria-live="polite"
       aria-label="Conversa com o responsável"
     >
       <div
         v-if="!messages.length"
-        class="flex h-full flex-col items-center justify-center gap-3 text-center"
+        class="flex flex-1 flex-col items-center justify-center gap-3 text-center"
       >
         <div class="flex h-12 w-12 items-center justify-center rounded-2xl bg-secondary/15">
           <MessageSquare :size="22" class="text-primary-strong" />
@@ -266,6 +272,9 @@ onUnmounted(() => {
         <p class="text-sm text-muted">Nenhuma mensagem ainda.</p>
       </div>
 
+      <!-- Empurra a conversa para a base: a última mensagem fica colada no compositor,
+           como num mensageiro, mesmo quando o histórico é curto. -->
+      <div v-else class="flex-1" aria-hidden="true" />
       <template v-for="(m, i) in messages" :key="m.id">
         <div v-if="isNewDay(i)" class="flex justify-center py-1">
           <span class="rounded-pill bg-surface-muted px-3 py-1 text-xs font-medium text-muted">

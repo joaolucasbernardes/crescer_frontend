@@ -83,12 +83,18 @@ function nearBottom(): boolean {
   return el.scrollHeight - el.scrollTop - el.clientHeight < 80
 }
 
+function stickToBottom() {
+  const el = pane.value
+  if (el) el.scrollTop = el.scrollHeight
+}
+
 async function scrollToEnd() {
   await nextTick()
   // Ajustar o scrollTop do próprio painel é mais confiável que scrollIntoView (que mexeria em
-  // ancestrais).
-  const el = pane.value
-  if (el) el.scrollTop = el.scrollHeight
+  // ancestrais). A segunda passada no próximo frame garante o fim exato mesmo se o layout assentar
+  // depois (fontes, imagens que acabaram de dimensionar).
+  stickToBottom()
+  requestAnimationFrame(stickToBottom)
 }
 
 async function refresh(initial = false) {
