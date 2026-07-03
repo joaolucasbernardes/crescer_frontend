@@ -1,7 +1,16 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { Room, RoomEvent, Track, setLogLevel, type RemoteTrack } from 'livekit-client'
-import { Mic, MicOff, Video as VideoIcon, VideoOff, PhoneOff, LoaderCircle } from 'lucide-vue-next'
+import {
+  Mic,
+  MicOff,
+  Video as VideoIcon,
+  VideoOff,
+  PhoneOff,
+  LoaderCircle,
+  Maximize,
+  Minimize,
+} from 'lucide-vue-next'
 
 // O SDK loga a sinalização no console em nível info; warn evita expor detalhes da sessão.
 setLogLevel('warn')
@@ -16,8 +25,31 @@ const micOn = ref(true)
 const camOn = ref(true)
 const remoteConnected = ref(false)
 
+const container = ref<HTMLElement | null>(null)
 const localVideo = ref<HTMLVideoElement | null>(null)
 const remoteVideo = ref<HTMLVideoElement | null>(null)
+
+// Tela cheia: usa a Fullscreen API quando o navegador deixa; o modo expandido (fixed) é o fallback
+// que cobre a viewport onde a API falha (ex.: Safari no iOS não abre <video> em fullscreen).
+const expanded = ref(false)
+
+async function toggleExpand() {
+  expanded.value = !expanded.value
+  try {
+    if (expanded.value && container.value && !document.fullscreenElement) {
+      await container.value.requestFullscreen()
+    } else if (!expanded.value && document.fullscreenElement) {
+      await document.exitFullscreen()
+    }
+  } catch {
+    // Sem fullscreen nativo o modo expandido já preenche a tela — nada a fazer.
+  }
+}
+
+// ESC sai do fullscreen nativo sem passar pelo botão: mantém o estado em sincronia.
+function onFullscreenChange() {
+  if (!document.fullscreenElement) expanded.value = false
+}
 
 function attachLocal() {
   const pub = room.localParticipant.getTrackPublication(Track.Source.Camera)
@@ -51,9 +83,13 @@ onMounted(async () => {
   } finally {
     connecting.value = false
   }
+  document.addEventListener('fullscreenchange', onFullscreenChange)
 })
 
-onBeforeUnmount(() => room.disconnect())
+onBeforeUnmount(() => {
+  document.removeEventListener('fullscreenchange', onFullscreenChange)
+  room.disconnect()
+})
 
 async function toggleMic() {
   micOn.value = !micOn.value
@@ -71,12 +107,21 @@ function end() {
 </script>
 
 <template>
-  <div class="relative overflow-hidden rounded-card bg-shade shadow-elevated">
+  <div
+    ref="container"
+    class="bg-shade"
+    :class="
+      expanded
+        ? 'fixed inset-0 z-[60] flex flex-col'
+        : 'relative overflow-hidden rounded-card shadow-elevated'
+    "
+  >
     <!-- Vídeo remoto (grande) -->
-    <div class="relative aspect-video w-full bg-shade">
+    <div class="relative w-full bg-shade" :class="expanded ? 'min-h-0 flex-1' : 'aspect-video'">
       <video
         ref="remoteVideo"
-        class="h-full w-full bg-shade object-cover"
+        class="h-full w-full bg-shade"
+        :class="expanded ? 'object-contain' : 'object-cover'"
         autoplay
         playsinline
       ></video>
@@ -132,6 +177,15 @@ function end() {
       >
         <VideoIcon v-if="camOn" class="h-5 w-5" />
         <VideoOff v-else class="h-5 w-5" />
+      </button>
+      <button
+        type="button"
+        class="flex h-11 w-11 items-center justify-center rounded-full bg-white/15 text-white transition-smooth hover:bg-white/25"
+        :aria-label="expanded ? 'Sair da tela cheia' : 'Tela cheia'"
+        @click="toggleExpand"
+      >
+        <Minimize v-if="expanded" class="h-5 w-5" />
+        <Maximize v-else class="h-5 w-5" />
       </button>
       <button
         type="button"
