@@ -776,6 +776,7 @@ onMounted(async () => {
         <TelemedicineRoom
           :server-url="joinInfo.serverUrl"
           :token="joinInfo.token"
+          :patient-id="roomAppt.patientId"
           peer-label="o responsável"
           @end="endRoom"
         />

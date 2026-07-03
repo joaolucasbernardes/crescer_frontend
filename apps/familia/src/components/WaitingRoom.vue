@@ -102,6 +102,7 @@ onBeforeUnmount(() => {
     v-if="joinInfo"
     :server-url="joinInfo.serverUrl"
     :token="joinInfo.token"
+    :child-id="props.childId"
     @leave="onRoomLeave"
   />
 

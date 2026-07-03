@@ -10,13 +10,20 @@ import {
   LoaderCircle,
   Maximize,
   Minimize,
+  MessageSquare,
+  X,
 } from 'lucide-vue-next'
+import MessageThread from '@/components/MessageThread.vue'
 
 // O SDK loga a sinalização no console em nível info; warn evita expor detalhes da sessão.
 setLogLevel('warn')
 
-const props = defineProps<{ serverUrl: string; token: string }>()
+// `childId` habilita o chat da chamada: é a mesma conversa do consultório, marcada como teleconsulta.
+const props = defineProps<{ serverUrl: string; token: string; childId?: string }>()
 const emit = defineEmits<{ leave: [] }>()
+
+// Chat retrátil dentro da sala.
+const chatOpen = ref(false)
 
 const room = new Room({ adaptiveStream: true, dynacast: true })
 const connecting = ref(true)
@@ -188,6 +195,17 @@ function leave() {
         <Maximize v-else class="h-5 w-5" />
       </button>
       <button
+        v-if="childId"
+        type="button"
+        class="flex h-11 w-11 items-center justify-center rounded-full text-white transition-smooth"
+        :class="chatOpen ? 'bg-primary' : 'bg-white/15 hover:bg-white/25'"
+        :aria-label="chatOpen ? 'Fechar chat' : 'Abrir chat'"
+        :aria-pressed="chatOpen"
+        @click="chatOpen = !chatOpen"
+      >
+        <MessageSquare class="h-5 w-5" />
+      </button>
+      <button
         type="button"
         class="flex items-center gap-2 rounded-full bg-danger px-5 py-2.5 text-sm font-medium text-white transition-smooth hover:opacity-90"
         @click="leave"
@@ -196,5 +214,34 @@ function leave() {
         Sair
       </button>
     </div>
+
+    <!-- Chat da chamada: mesma conversa do consultório; desliza sobre o vídeo. -->
+    <Transition
+      enter-active-class="transition-transform duration-200 motion-reduce:transition-none"
+      enter-from-class="translate-x-full"
+      leave-active-class="transition-transform duration-200 motion-reduce:transition-none"
+      leave-to-class="translate-x-full"
+    >
+      <aside
+        v-if="childId && chatOpen"
+        class="absolute inset-y-0 right-0 z-10 flex w-full max-w-sm flex-col border-l border-line bg-surface p-3 shadow-elevated"
+        aria-label="Chat da teleconsulta"
+      >
+        <div class="mb-2 flex items-center justify-between">
+          <h3 class="font-display text-base font-semibold text-ink">Recados</h3>
+          <button
+            type="button"
+            class="flex h-8 w-8 items-center justify-center rounded-control text-muted transition-smooth hover:bg-line/60 hover:text-ink"
+            aria-label="Fechar chat"
+            @click="chatOpen = false"
+          >
+            <X class="h-4 w-4" />
+          </button>
+        </div>
+        <div class="min-h-0 flex-1">
+          <MessageThread :child-id="childId" embedded />
+        </div>
+      </aside>
+    </Transition>
   </div>
 </template>

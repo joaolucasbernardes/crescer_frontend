@@ -5,7 +5,8 @@ import type { Message } from '@/types/api'
 import { formatDateTime } from '@/utils/format'
 import { ImagePlus, MessageSquare, Send, Video, X } from 'lucide-vue-next'
 
-const props = defineProps<{ patientId: string }>()
+// `embedded`: usado dentro da sala de teleconsulta — sem moldura/altura próprias, preenche o painel.
+const props = defineProps<{ patientId: string; embedded?: boolean }>()
 // Abrir a conversa marca as mensagens do responsável como lidas no backend; avisa o pai para o badge.
 const emit = defineEmits<{ read: [] }>()
 
@@ -210,7 +211,10 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="surface-card flex h-[70vh] min-h-[26rem] flex-col overflow-hidden p-0">
+  <div
+    class="flex flex-col overflow-hidden"
+    :class="embedded ? 'h-full bg-surface' : 'surface-card h-[70vh] min-h-[26rem] p-0'"
+  >
     <!-- Cabeçalho -->
     <header class="flex items-center gap-2.5 border-b border-line px-5 py-4">
       <div class="flex h-8 w-8 items-center justify-center rounded-control bg-secondary/20">

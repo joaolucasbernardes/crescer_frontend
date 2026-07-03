@@ -10,13 +10,25 @@ import {
   LoaderCircle,
   Maximize,
   Minimize,
+  MessageSquare,
+  X,
 } from 'lucide-vue-next'
+import MessagePanel from '@/components/MessagePanel.vue'
 
 // O SDK loga a sinalização no console em nível info; warn evita expor detalhes da sessão.
 setLogLevel('warn')
 
-const props = defineProps<{ serverUrl: string; token: string; peerLabel?: string }>()
+// `patientId` habilita o chat da chamada: é a mesma thread do prontuário (persiste depois — RN-16).
+const props = defineProps<{
+  serverUrl: string
+  token: string
+  peerLabel?: string
+  patientId?: string
+}>()
 const emit = defineEmits<{ end: [] }>()
+
+// Chat lateral retrátil dentro da sala; o que for trocado aqui fica carimbado como da teleconsulta.
+const chatOpen = ref(false)
 
 const room = new Room({ adaptiveStream: true, dynacast: true })
 const connecting = ref(true)
@@ -188,6 +200,17 @@ function end() {
         <Maximize v-else class="h-5 w-5" />
       </button>
       <button
+        v-if="patientId"
+        type="button"
+        class="flex h-11 w-11 items-center justify-center rounded-full text-white transition-smooth"
+        :class="chatOpen ? 'bg-primary' : 'bg-white/15 hover:bg-white/25'"
+        :aria-label="chatOpen ? 'Fechar chat' : 'Abrir chat'"
+        :aria-pressed="chatOpen"
+        @click="chatOpen = !chatOpen"
+      >
+        <MessageSquare class="h-5 w-5" />
+      </button>
+      <button
         type="button"
         class="flex items-center gap-2 rounded-full bg-danger px-5 py-2.5 text-sm font-medium text-white transition-smooth hover:opacity-90"
         @click="end"
@@ -196,5 +219,29 @@ function end() {
         Encerrar
       </button>
     </div>
+
+    <!-- Chat da chamada: mesma thread do prontuário; desliza sobre o vídeo. -->
+    <Transition
+      enter-active-class="transition-transform duration-200 motion-reduce:transition-none"
+      enter-from-class="translate-x-full"
+      leave-active-class="transition-transform duration-200 motion-reduce:transition-none"
+      leave-to-class="translate-x-full"
+    >
+      <aside
+        v-if="patientId && chatOpen"
+        class="absolute inset-y-0 right-0 z-10 flex w-full max-w-sm flex-col border-l border-line bg-surface shadow-elevated"
+        aria-label="Chat da teleconsulta"
+      >
+        <button
+          type="button"
+          class="absolute right-3 top-3 z-10 flex h-8 w-8 items-center justify-center rounded-control text-muted transition-smooth hover:bg-line/60 hover:text-ink"
+          aria-label="Fechar chat"
+          @click="chatOpen = false"
+        >
+          <X class="h-4 w-4" />
+        </button>
+        <MessagePanel :patient-id="patientId" embedded />
+      </aside>
+    </Transition>
   </div>
 </template>

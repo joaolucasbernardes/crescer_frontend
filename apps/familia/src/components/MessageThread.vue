@@ -6,7 +6,8 @@ import { fetchMessageImage, fetchMessages, sendMessage } from '@/services/messag
 import { formatDateTime } from '@/utils/format'
 import { LoaderCircle, Send, ShieldAlert, Video } from 'lucide-vue-next'
 
-const props = defineProps<{ childId: string }>()
+// `embedded`: usado dentro da sala de teleconsulta — esconde o banner de canal assíncrono.
+const props = defineProps<{ childId: string; embedded?: boolean }>()
 // Abrir a conversa marca as mensagens da equipe como lidas no backend; avisa o pai para zerar o badge.
 const emit = defineEmits<{ read: [] }>()
 
@@ -149,6 +150,7 @@ onUnmounted(() => {
   <div class="flex h-full min-h-0 flex-col animate-fade-in">
     <!-- Canal assíncrono, não é teleconsulta nem emergência (claude.md §8). -->
     <div
+      v-if="!embedded"
       class="mb-3 flex shrink-0 items-start gap-2.5 rounded-card border border-line bg-butter-soft px-4 py-3"
     >
       <ShieldAlert class="mt-0.5 h-4 w-4 shrink-0 text-warning" />
@@ -193,54 +195,51 @@ onUnmounted(() => {
               {{ sessionLabel(m.createdAt) }}
             </span>
           </div>
-          <div
-            class="flex"
-            :class="m.senderKind === 'GUARDIAN' ? 'justify-end' : 'justify-start'"
-          >
-          <div
-            class="max-w-[82%] rounded-card px-4 py-2.5 shadow-soft"
-            :class="
-              m.senderKind === 'GUARDIAN'
-                ? 'gradient-primary text-white'
-                : 'border border-line bg-surface text-ink'
-            "
-          >
-            <p
-              v-if="m.senderKind === 'CLINIC'"
-              class="mb-0.5 text-xs font-semibold text-primary-strong"
+          <div class="flex" :class="m.senderKind === 'GUARDIAN' ? 'justify-end' : 'justify-start'">
+            <div
+              class="max-w-[82%] rounded-card px-4 py-2.5 shadow-soft"
+              :class="
+                m.senderKind === 'GUARDIAN'
+                  ? 'gradient-primary text-white'
+                  : 'border border-line bg-surface text-ink'
+              "
             >
-              {{ m.authorName }}
-            </p>
-            <button
-              v-if="m.hasImage"
-              type="button"
-              class="mb-1.5 block overflow-hidden rounded-control"
-              @click="openLightbox(m.id)"
-            >
-              <img
-                v-if="imageUrls[m.id]"
-                :src="imageUrls[m.id]"
-                alt="Imagem enviada pelo consultório"
-                class="max-h-60 cursor-zoom-in rounded-control object-cover"
-              />
-              <span
-                v-else
-                class="flex h-32 w-44 items-center justify-center rounded-control bg-black/10 text-xs text-muted"
+              <p
+                v-if="m.senderKind === 'CLINIC'"
+                class="mb-0.5 text-xs font-semibold text-primary-strong"
               >
-                carregando imagem…
-              </span>
-            </button>
-            <p v-if="m.content" class="whitespace-pre-wrap text-sm leading-relaxed">
-              {{ m.content }}
-            </p>
-            <p
-              class="nums-tabular mt-1 text-[11px]"
-              :class="m.senderKind === 'GUARDIAN' ? 'text-white/70' : 'text-muted'"
-            >
-              {{ formatDateTime(m.createdAt) }}
-              <span v-if="m.senderKind === 'GUARDIAN' && m.readByClinicAt"> · lida</span>
-            </p>
-          </div>
+                {{ m.authorName }}
+              </p>
+              <button
+                v-if="m.hasImage"
+                type="button"
+                class="mb-1.5 block overflow-hidden rounded-control"
+                @click="openLightbox(m.id)"
+              >
+                <img
+                  v-if="imageUrls[m.id]"
+                  :src="imageUrls[m.id]"
+                  alt="Imagem enviada pelo consultório"
+                  class="max-h-60 cursor-zoom-in rounded-control object-cover"
+                />
+                <span
+                  v-else
+                  class="flex h-32 w-44 items-center justify-center rounded-control bg-black/10 text-xs text-muted"
+                >
+                  carregando imagem…
+                </span>
+              </button>
+              <p v-if="m.content" class="whitespace-pre-wrap text-sm leading-relaxed">
+                {{ m.content }}
+              </p>
+              <p
+                class="nums-tabular mt-1 text-[11px]"
+                :class="m.senderKind === 'GUARDIAN' ? 'text-white/70' : 'text-muted'"
+              >
+                {{ formatDateTime(m.createdAt) }}
+                <span v-if="m.senderKind === 'GUARDIAN' && m.readByClinicAt"> · lida</span>
+              </p>
+            </div>
           </div>
         </template>
         <div ref="listEnd" />
