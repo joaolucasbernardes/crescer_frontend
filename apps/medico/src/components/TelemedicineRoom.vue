@@ -119,125 +119,132 @@ function end() {
 </script>
 
 <template>
+  <!-- O navegador força inset:0 no elemento que entra em fullscreen nativo (UA stylesheet com
+       !important): não dá para "encolher" esse elemento. Por isso o alvo do fullscreen é este
+       wrapper (some do layout via `contents` fora da tela cheia) e o cartão visual arredondado
+       fica num filho, com padding no wrapper criando a moldura igual nos 4 lados. -->
   <div
     ref="container"
-    class="overflow-hidden rounded-card bg-shade shadow-elevated"
-    :class="expanded ? 'fixed inset-3 z-[60] flex flex-col sm:inset-6' : 'relative'"
+    :class="expanded ? 'fixed inset-0 z-[60] flex bg-black p-3 sm:p-6' : 'contents'"
   >
-    <!-- Vídeo remoto (grande) -->
-    <div class="relative w-full bg-shade" :class="expanded ? 'min-h-0 flex-1' : 'aspect-video'">
-      <video
-        ref="remoteVideo"
-        class="h-full w-full bg-shade"
-        :class="expanded ? 'object-contain' : 'object-cover'"
-        autoplay
-        playsinline
-      ></video>
-
-      <div
-        v-if="connecting"
-        class="absolute inset-0 flex flex-col items-center justify-center gap-3 text-white/80"
-      >
-        <LoaderCircle class="h-7 w-7 animate-spin" />
-        <p class="text-sm">Conectando à sala…</p>
-      </div>
-      <div
-        v-else-if="error"
-        class="absolute inset-0 flex flex-col items-center justify-center gap-3 px-6 text-center text-white/90"
-      >
-        <p class="text-sm">{{ error }}</p>
-      </div>
-      <div
-        v-else-if="!remoteConnected"
-        class="absolute inset-0 flex flex-col items-center justify-center gap-1 text-white/70"
-      >
-        <p class="text-sm">Aguardando {{ peerLabel ?? 'o responsável' }} entrar na sala…</p>
-      </div>
-
-      <!-- Vídeo local (PiP) -->
-      <video
-        ref="localVideo"
-        class="absolute bottom-3 right-3 h-24 w-36 rounded-control border border-white/20 bg-shade object-cover shadow-soft sm:h-28 sm:w-44"
-        autoplay
-        playsinline
-        muted
-      ></video>
-    </div>
-
-    <!-- Controles -->
-    <div class="flex items-center justify-center gap-3 bg-shade px-4 py-3">
-      <button
-        type="button"
-        class="flex h-11 w-11 items-center justify-center rounded-full text-white transition-smooth"
-        :class="micOn ? 'bg-white/15 hover:bg-white/25' : 'bg-danger'"
-        :aria-label="micOn ? 'Desligar microfone' : 'Ligar microfone'"
-        @click="toggleMic"
-      >
-        <Mic v-if="micOn" class="h-5 w-5" />
-        <MicOff v-else class="h-5 w-5" />
-      </button>
-      <button
-        type="button"
-        class="flex h-11 w-11 items-center justify-center rounded-full text-white transition-smooth"
-        :class="camOn ? 'bg-white/15 hover:bg-white/25' : 'bg-danger'"
-        :aria-label="camOn ? 'Desligar câmera' : 'Ligar câmera'"
-        @click="toggleCam"
-      >
-        <VideoIcon v-if="camOn" class="h-5 w-5" />
-        <VideoOff v-else class="h-5 w-5" />
-      </button>
-      <button
-        type="button"
-        class="flex h-11 w-11 items-center justify-center rounded-full bg-white/15 text-white transition-smooth hover:bg-white/25"
-        :aria-label="expanded ? 'Sair da tela cheia' : 'Tela cheia'"
-        @click="toggleExpand"
-      >
-        <Minimize v-if="expanded" class="h-5 w-5" />
-        <Maximize v-else class="h-5 w-5" />
-      </button>
-      <button
-        v-if="patientId"
-        type="button"
-        class="flex h-11 w-11 items-center justify-center rounded-full text-white transition-smooth"
-        :class="chatOpen ? 'bg-primary' : 'bg-white/15 hover:bg-white/25'"
-        :aria-label="chatOpen ? 'Fechar chat' : 'Abrir chat'"
-        :aria-pressed="chatOpen"
-        @click="chatOpen = !chatOpen"
-      >
-        <MessageSquare class="h-5 w-5" />
-      </button>
-      <button
-        type="button"
-        class="flex items-center gap-2 rounded-full bg-danger px-5 py-2.5 text-sm font-medium text-white transition-smooth hover:opacity-90"
-        @click="end"
-      >
-        <PhoneOff class="h-4 w-4" />
-        Encerrar
-      </button>
-    </div>
-
-    <!-- Chat da chamada: mesma thread do prontuário; desliza sobre o vídeo. -->
-    <Transition
-      enter-active-class="transition-transform duration-200 motion-reduce:transition-none"
-      enter-from-class="translate-x-full"
-      leave-active-class="transition-transform duration-200 motion-reduce:transition-none"
-      leave-to-class="translate-x-full"
+    <div
+      class="relative flex w-full flex-col overflow-hidden rounded-card bg-shade shadow-elevated"
     >
-      <aside
-        v-if="patientId && chatOpen"
-        class="absolute inset-y-0 right-0 z-10 flex w-full max-w-sm flex-col border-l border-line bg-surface shadow-elevated"
-        aria-label="Chat da teleconsulta"
-      >
+      <!-- Vídeo remoto (grande) -->
+      <div class="relative w-full bg-shade" :class="expanded ? 'min-h-0 flex-1' : 'aspect-video'">
+        <video
+          ref="remoteVideo"
+          class="h-full w-full bg-shade"
+          :class="expanded ? 'object-contain' : 'object-cover'"
+          autoplay
+          playsinline
+        ></video>
+
+        <div
+          v-if="connecting"
+          class="absolute inset-0 flex flex-col items-center justify-center gap-3 text-white/80"
+        >
+          <LoaderCircle class="h-7 w-7 animate-spin" />
+          <p class="text-sm">Conectando à sala…</p>
+        </div>
+        <div
+          v-else-if="error"
+          class="absolute inset-0 flex flex-col items-center justify-center gap-3 px-6 text-center text-white/90"
+        >
+          <p class="text-sm">{{ error }}</p>
+        </div>
+        <div
+          v-else-if="!remoteConnected"
+          class="absolute inset-0 flex flex-col items-center justify-center gap-1 text-white/70"
+        >
+          <p class="text-sm">Aguardando {{ peerLabel ?? 'o responsável' }} entrar na sala…</p>
+        </div>
+
+        <!-- Vídeo local (PiP) -->
+        <video
+          ref="localVideo"
+          class="absolute bottom-3 right-3 h-24 w-36 rounded-control border border-white/20 bg-shade object-cover shadow-soft sm:h-28 sm:w-44"
+          autoplay
+          playsinline
+          muted
+        ></video>
+      </div>
+
+      <!-- Controles -->
+      <div class="flex items-center justify-center gap-3 bg-shade px-4 py-3">
         <button
           type="button"
-          class="absolute right-3 top-3 z-10 flex h-8 w-8 items-center justify-center rounded-control text-muted transition-smooth hover:bg-line/60 hover:text-ink"
-          aria-label="Fechar chat"
-          @click="chatOpen = false"
+          class="flex h-11 w-11 items-center justify-center rounded-full text-white transition-smooth"
+          :class="micOn ? 'bg-white/15 hover:bg-white/25' : 'bg-danger'"
+          :aria-label="micOn ? 'Desligar microfone' : 'Ligar microfone'"
+          @click="toggleMic"
         >
-          <X class="h-4 w-4" />
+          <Mic v-if="micOn" class="h-5 w-5" />
+          <MicOff v-else class="h-5 w-5" />
         </button>
-        <MessagePanel :patient-id="patientId" embedded />
-      </aside>
-    </Transition>
+        <button
+          type="button"
+          class="flex h-11 w-11 items-center justify-center rounded-full text-white transition-smooth"
+          :class="camOn ? 'bg-white/15 hover:bg-white/25' : 'bg-danger'"
+          :aria-label="camOn ? 'Desligar câmera' : 'Ligar câmera'"
+          @click="toggleCam"
+        >
+          <VideoIcon v-if="camOn" class="h-5 w-5" />
+          <VideoOff v-else class="h-5 w-5" />
+        </button>
+        <button
+          type="button"
+          class="flex h-11 w-11 items-center justify-center rounded-full bg-white/15 text-white transition-smooth hover:bg-white/25"
+          :aria-label="expanded ? 'Sair da tela cheia' : 'Tela cheia'"
+          @click="toggleExpand"
+        >
+          <Minimize v-if="expanded" class="h-5 w-5" />
+          <Maximize v-else class="h-5 w-5" />
+        </button>
+        <button
+          v-if="patientId"
+          type="button"
+          class="flex h-11 w-11 items-center justify-center rounded-full text-white transition-smooth"
+          :class="chatOpen ? 'bg-primary' : 'bg-white/15 hover:bg-white/25'"
+          :aria-label="chatOpen ? 'Fechar chat' : 'Abrir chat'"
+          :aria-pressed="chatOpen"
+          @click="chatOpen = !chatOpen"
+        >
+          <MessageSquare class="h-5 w-5" />
+        </button>
+        <button
+          type="button"
+          class="flex items-center gap-2 rounded-full bg-danger px-5 py-2.5 text-sm font-medium text-white transition-smooth hover:opacity-90"
+          @click="end"
+        >
+          <PhoneOff class="h-4 w-4" />
+          Encerrar
+        </button>
+      </div>
+
+      <!-- Chat da chamada: mesma thread do prontuário; desliza sobre o vídeo. -->
+      <Transition
+        enter-active-class="transition-transform duration-200 motion-reduce:transition-none"
+        enter-from-class="translate-x-full"
+        leave-active-class="transition-transform duration-200 motion-reduce:transition-none"
+        leave-to-class="translate-x-full"
+      >
+        <aside
+          v-if="patientId && chatOpen"
+          class="absolute inset-y-0 right-0 z-10 flex w-full max-w-sm flex-col border-l border-line bg-surface shadow-elevated"
+          aria-label="Chat da teleconsulta"
+        >
+          <button
+            type="button"
+            class="absolute right-3 top-3 z-10 flex h-8 w-8 items-center justify-center rounded-control text-muted transition-smooth hover:bg-line/60 hover:text-ink"
+            aria-label="Fechar chat"
+            @click="chatOpen = false"
+          >
+            <X class="h-4 w-4" />
+          </button>
+          <MessagePanel :patient-id="patientId" embedded />
+        </aside>
+      </Transition>
+    </div>
   </div>
 </template>
