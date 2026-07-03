@@ -23,7 +23,6 @@ const draft = ref('')
 const sending = ref(false)
 
 const pane = ref<HTMLElement | null>(null)
-const listEnd = ref<HTMLElement | null>(null)
 const input = ref<HTMLTextAreaElement | null>(null)
 
 // Imagens já baixadas (messageId → object URL) e a imagem aberta em tela cheia.
@@ -40,7 +39,10 @@ function loadImages(list: Message[]) {
       imageUrls.value[m.id] = '' // reserva, evita rebaixar enquanto carrega
       fetchMessageImage(props.childId, m.id)
         .then((url) => {
+          // A imagem cresce o conteúdo ao aparecer: se já estávamos no fim, continua no fim.
+          const stick = nearBottom()
           imageUrls.value[m.id] = url
+          if (stick) scrollToEnd()
         })
         .catch(() => {
           delete imageUrls.value[m.id]
@@ -83,7 +85,10 @@ function nearBottom(): boolean {
 
 async function scrollToEnd() {
   await nextTick()
-  listEnd.value?.scrollIntoView({ block: 'end' })
+  // Ajustar o scrollTop do próprio painel é mais confiável que scrollIntoView (que mexeria em
+  // ancestrais).
+  const el = pane.value
+  if (el) el.scrollTop = el.scrollHeight
 }
 
 async function refresh(initial = false) {
@@ -98,6 +103,9 @@ async function refresh(initial = false) {
     const prev = messages.value.length
     const data = await fetchMessages(props.childId)
     messages.value = data
+    // Renderiza a conversa antes de rolar: senão o scroll roda com `loading` ainda true (pane fora
+    // do DOM) e a conversa abre na primeira mensagem em vez da última.
+    if (initial) loading.value = false
     loadImages(data)
     emit('read')
     if (stick && (initial || data.length > prev)) await scrollToEnd()
@@ -242,7 +250,6 @@ onUnmounted(() => {
             </div>
           </div>
         </template>
-        <div ref="listEnd" />
       </div>
 
       <form class="mt-3 flex shrink-0 items-end gap-2" @submit.prevent="send">
