@@ -339,6 +339,7 @@ onMounted(load)
         <TelemedicineRoom
           :server-url="joinInfo.serverUrl"
           :token="joinInfo.token"
+          :patient-id="props.patientId"
           peer-label="o responsável"
           @end="endRoom"
         />
