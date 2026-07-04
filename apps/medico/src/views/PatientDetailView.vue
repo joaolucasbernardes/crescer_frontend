@@ -270,6 +270,21 @@ watch(() => props.id, load)
               <Archive :size="14" />
               Arquivar
             </button>
+            <!-- Chat: abre a conversa com o responsável num popup. -->
+            <button
+              type="button"
+              class="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full gradient-primary text-white shadow-soft transition-smooth hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-strong"
+              :aria-label="unreadMessages ? `Mensagens (${unreadMessages} não lidas)` : 'Mensagens'"
+              @click="chatOpen = true"
+            >
+              <MessageSquare :size="18" />
+              <!-- Bolinha vermelha de não lidas. -->
+              <span
+                v-if="unreadMessages"
+                class="absolute -right-0.5 -top-0.5 h-3 w-3 rounded-full bg-danger ring-2 ring-white"
+                aria-hidden="true"
+              />
+            </button>
           </div>
         </div>
       </header>
@@ -394,22 +409,6 @@ watch(() => props.id, load)
         <AttachmentPanel v-else-if="active === 'attachments'" :patient-id="patient.id" />
         <EducationPanel v-else-if="active === 'education'" :patient-id="patient.id" />
       </div>
-
-      <!-- Chat flutuante: substitui a antiga aba Mensagens. Abre a conversa num popup. -->
-      <button
-        type="button"
-        class="fixed right-4 top-20 z-40 flex h-14 w-14 items-center justify-center rounded-full gradient-primary text-white shadow-elevated transition-smooth hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-strong lg:right-8"
-        :aria-label="unreadMessages ? `Mensagens (${unreadMessages} não lidas)` : 'Mensagens'"
-        @click="chatOpen = true"
-      >
-        <MessageSquare :size="22" />
-        <!-- Bolinha vermelha de não lidas. -->
-        <span
-          v-if="unreadMessages"
-          class="absolute right-0.5 top-0.5 h-3.5 w-3.5 rounded-full bg-danger ring-2 ring-app"
-          aria-hidden="true"
-        />
-      </button>
     </div>
 
     <!-- Popup de mensagens: fundo do painel em blur, fecha ao clicar fora ou no Esc. -->
