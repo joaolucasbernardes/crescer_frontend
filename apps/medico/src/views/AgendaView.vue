@@ -766,8 +766,8 @@ onMounted(async () => {
       v-if="roomAppt && joinInfo"
       class="fixed inset-0 z-50 flex items-center justify-center bg-shade/70 p-4 backdrop-blur-sm"
     >
-      <div class="w-full max-w-3xl">
-        <div class="mb-3 flex items-center justify-between text-white">
+      <div class="flex h-[88vh] w-full max-w-6xl flex-col">
+        <div class="mb-3 flex shrink-0 items-center justify-between text-white">
           <div>
             <h3 class="font-display text-lg font-semibold">Teleconsulta</h3>
             <p class="text-sm text-white/70">{{ roomAppt.patientName }}</p>

@@ -128,10 +128,10 @@ function end() {
     :class="expanded ? 'fixed inset-0 z-[60] flex bg-black p-3 sm:p-6' : 'contents'"
   >
     <div
-      class="relative flex w-full flex-col overflow-hidden rounded-card bg-shade shadow-elevated"
+      class="relative flex min-h-0 w-full flex-1 flex-col overflow-hidden rounded-card bg-shade shadow-elevated"
     >
-      <!-- Vídeo remoto (grande) -->
-      <div class="relative w-full bg-shade" :class="expanded ? 'min-h-0 flex-1' : 'aspect-video'">
+      <!-- Vídeo remoto: ocupa toda a altura que o container der (o pai dimensiona a moldura). -->
+      <div class="relative min-h-0 w-full flex-1 bg-shade">
         <video
           ref="remoteVideo"
           class="h-full w-full bg-shade"

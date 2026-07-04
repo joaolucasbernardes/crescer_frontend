@@ -700,12 +700,12 @@ onMounted(load)
       </div>
     </nav>
 
-    <!-- Sala de espera / teleconsulta (tela cheia) -->
-    <div
-      v-if="roomAppt"
-      class="fixed inset-0 z-50 overflow-y-auto bg-app px-5 pb-[calc(2rem+env(safe-area-inset-bottom))] pt-[calc(1.5rem+env(safe-area-inset-top))]"
-    >
-      <div class="mx-auto w-full max-w-lg">
+    <!-- Sala de espera / teleconsulta (tela cheia). Coluna flex: em chamada, a sala preenche toda
+         a altura; na sala de espera (conteúdo maior), o miolo rola. -->
+    <div v-if="roomAppt" class="fixed inset-0 z-50 flex flex-col bg-app">
+      <div
+        class="mx-auto flex w-full max-w-lg flex-1 flex-col overflow-y-auto px-5 pb-[calc(2rem+env(safe-area-inset-bottom))] pt-[calc(1.5rem+env(safe-area-inset-top))]"
+      >
         <WaitingRoom
           :child-id="props.id"
           :appointment-id="roomAppt.id"
