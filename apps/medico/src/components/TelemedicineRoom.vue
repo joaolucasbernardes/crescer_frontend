@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { Room, RoomEvent, Track, setLogLevel, type RemoteTrack } from 'livekit-client'
 import {
   Mic,
@@ -24,11 +24,21 @@ const props = defineProps<{
   token: string
   peerLabel?: string
   patientId?: string
+  // Quando definido, o chat é controlado pelo pai (v-model:chat-open) e a sala NÃO desenha o painel
+  // interno — o pai o posiciona (ex.: ao lado do vídeo, na aba do médico). Sem isso, overlay interno.
+  chatOpen?: boolean
 }>()
-const emit = defineEmits<{ end: [] }>()
+const emit = defineEmits<{ end: []; 'update:chatOpen': [boolean] }>()
 
-// Chat lateral retrátil dentro da sala; o que for trocado aqui fica carimbado como da teleconsulta.
-const chatOpen = ref(false)
+// Chat da chamada = mesma thread do prontuário (persiste depois — RN-16). Interno (overlay, família)
+// ou controlado pelo pai (aba do médico), conforme a prop chatOpen esteja definida.
+const internalChatOpen = ref(false)
+const chatControlled = computed(() => props.chatOpen !== undefined)
+const isChatOpen = computed(() => (chatControlled.value ? props.chatOpen! : internalChatOpen.value))
+function toggleChat() {
+  if (chatControlled.value) emit('update:chatOpen', !props.chatOpen)
+  else internalChatOpen.value = !internalChatOpen.value
+}
 
 const room = new Room({ adaptiveStream: true, dynacast: true })
 const connecting = ref(true)
@@ -205,10 +215,10 @@ function end() {
           v-if="patientId"
           type="button"
           class="flex h-11 w-11 items-center justify-center rounded-full text-white transition-smooth"
-          :class="chatOpen ? 'bg-primary' : 'bg-white/15 hover:bg-white/25'"
-          :aria-label="chatOpen ? 'Fechar chat' : 'Abrir chat'"
-          :aria-pressed="chatOpen"
-          @click="chatOpen = !chatOpen"
+          :class="isChatOpen ? 'bg-primary' : 'bg-white/15 hover:bg-white/25'"
+          :aria-label="isChatOpen ? 'Fechar chat' : 'Abrir chat'"
+          :aria-pressed="isChatOpen"
+          @click="toggleChat"
         >
           <MessageSquare class="h-5 w-5" />
         </button>
@@ -230,7 +240,7 @@ function end() {
         leave-to-class="translate-x-full"
       >
         <aside
-          v-if="patientId && chatOpen"
+          v-if="patientId && isChatOpen && !chatControlled"
           class="absolute inset-y-0 right-0 z-10 flex w-full max-w-sm flex-col border-l border-line bg-surface shadow-elevated"
           aria-label="Chat da teleconsulta"
         >
@@ -238,7 +248,7 @@ function end() {
             type="button"
             class="absolute right-3 top-3 z-10 flex h-8 w-8 items-center justify-center rounded-control text-muted transition-smooth hover:bg-line/60 hover:text-ink"
             aria-label="Fechar chat"
-            @click="chatOpen = false"
+            @click="toggleChat"
           >
             <X class="h-4 w-4" />
           </button>

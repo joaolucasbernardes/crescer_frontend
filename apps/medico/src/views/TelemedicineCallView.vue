@@ -3,6 +3,7 @@ import { defineAsyncComponent, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { joinTelemedicine, endTelemedicine } from '@/services/telemedicine'
 import type { TelemedicineJoin } from '@/types/api'
+import MessagePanel from '@/components/MessagePanel.vue'
 import { LoaderCircle, X } from 'lucide-vue-next'
 
 // Vídeo (livekit-client) carregado sob demanda ao entrar na sala.
@@ -17,6 +18,9 @@ const patientName = (route.query.paciente as string) || ''
 const joining = ref(true)
 const error = ref('')
 const joinInfo = ref<TelemedicineJoin | null>(null)
+
+// Chat da chamada: abre ao lado do vídeo (não sobre ele), ocupando o espaço livre à direita.
+const chatOpen = ref(false)
 
 onMounted(async () => {
   if (patientName) document.title = `Teleconsulta · ${patientName}`
@@ -99,14 +103,33 @@ async function onEnd() {
         </button>
       </div>
 
-      <div v-else-if="joinInfo" class="mx-auto flex h-full w-full max-w-6xl flex-col">
-        <TelemedicineRoom
-          :server-url="joinInfo.serverUrl"
-          :token="joinInfo.token"
-          :patient-id="props.patientId"
-          peer-label="o responsável"
-          @end="onEnd"
-        />
+      <!-- Vídeo à esquerda; ao abrir o chat, ele ocupa a coluna livre à direita, sem cobrir o vídeo. -->
+      <div v-else-if="joinInfo" class="flex min-h-0 flex-1 gap-3 sm:gap-4">
+        <div class="flex min-w-0 flex-1 flex-col" :class="chatOpen ? '' : 'mx-auto max-w-6xl'">
+          <TelemedicineRoom
+            v-model:chat-open="chatOpen"
+            :server-url="joinInfo.serverUrl"
+            :token="joinInfo.token"
+            :patient-id="props.patientId"
+            peer-label="o responsável"
+            @end="onEnd"
+          />
+        </div>
+        <aside
+          v-if="chatOpen"
+          class="relative flex w-full max-w-sm shrink-0 flex-col overflow-hidden rounded-card border border-line bg-surface shadow-elevated"
+          aria-label="Chat da teleconsulta"
+        >
+          <button
+            type="button"
+            class="absolute right-3 top-4 z-10 flex h-8 w-8 items-center justify-center rounded-control text-muted transition-smooth hover:bg-line/60 hover:text-ink"
+            aria-label="Fechar chat"
+            @click="chatOpen = false"
+          >
+            <X class="h-4 w-4" />
+          </button>
+          <MessagePanel :patient-id="props.patientId" embedded />
+        </aside>
       </div>
     </main>
   </div>
