@@ -138,13 +138,13 @@ function end() {
     :class="expanded ? 'fixed inset-0 z-[60] flex bg-black p-3 sm:p-6' : 'contents'"
   >
     <div
-      class="relative flex min-h-0 w-full flex-1 flex-col overflow-hidden rounded-card bg-shade shadow-elevated"
+      class="relative flex min-h-0 w-full flex-1 flex-col overflow-hidden rounded-card bg-screen shadow-elevated"
     >
       <!-- Vídeo remoto: ocupa toda a altura que o container der (o pai dimensiona a moldura). -->
-      <div class="relative min-h-0 w-full flex-1 bg-shade">
+      <div class="relative min-h-0 w-full flex-1 bg-screen">
         <video
           ref="remoteVideo"
-          class="h-full w-full bg-shade"
+          class="h-full w-full bg-screen"
           :class="expanded ? 'object-contain' : 'object-cover'"
           autoplay
           playsinline
@@ -173,7 +173,7 @@ function end() {
         <!-- Vídeo local (PiP) -->
         <video
           ref="localVideo"
-          class="absolute bottom-3 right-3 h-24 w-36 rounded-control border border-white/20 bg-shade object-cover shadow-soft sm:h-28 sm:w-44"
+          class="absolute bottom-3 right-3 h-24 w-36 rounded-control border border-white/20 bg-screen object-cover shadow-soft sm:h-28 sm:w-44"
           autoplay
           playsinline
           muted
@@ -181,7 +181,7 @@ function end() {
       </div>
 
       <!-- Controles -->
-      <div class="flex items-center justify-center gap-3 bg-shade px-4 py-3">
+      <div class="flex items-center justify-center gap-3 bg-screen px-4 py-3">
         <button
           type="button"
           class="flex h-11 w-11 items-center justify-center rounded-full text-white transition-smooth"
