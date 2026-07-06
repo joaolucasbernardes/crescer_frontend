@@ -16,6 +16,7 @@ import VaccinationTab from '@/components/VaccinationTab.vue'
 import { archivePatient, exportPatientData, getPatient } from '@/services/patients'
 import { listAllergies } from '@/services/safety'
 import { unreadMessageCount } from '@/services/messages'
+import { useScrollLock } from '@/composables/scrollLock'
 import { useAuthStore } from '@/stores/auth'
 import { useRoute, useRouter } from 'vue-router'
 import { AxiosError } from 'axios'
@@ -125,6 +126,9 @@ watch(
     else active.value = resolveTab(value)
   },
 )
+
+// Popup de mensagens aberto: congela o fundo (sem barra de scroll); só o chat rola por dentro.
+useScrollLock(chatOpen)
 
 function onKeydown(e: KeyboardEvent) {
   if (e.key === 'Escape' && chatOpen.value) chatOpen.value = false
