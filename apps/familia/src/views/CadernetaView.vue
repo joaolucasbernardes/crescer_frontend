@@ -35,11 +35,13 @@ import {
 } from '@/utils/format'
 import GrowthChart from '@/components/GrowthChart.vue'
 import MessageThread from '@/components/MessageThread.vue'
+import ChildHome from '@/components/ChildHome.vue'
 // Carrega o vídeo (livekit-client, pesado) só quando o responsável entra numa teleconsulta.
 const WaitingRoom = defineAsyncComponent(() => import('@/components/WaitingRoom.vue'))
 import {
   ArrowLeft,
   Check,
+  Home,
   Syringe,
   TrendingUp,
   Sparkles,
@@ -56,9 +58,11 @@ import {
 const props = defineProps<{ id: string }>()
 const router = useRouter()
 
-type Tab = 'vacinas' | 'crescimento' | 'desenvolvimento' | 'consultas' | 'recados'
-const tab = ref<Tab>('vacinas')
+type Tab = 'inicio' | 'vacinas' | 'crescimento' | 'desenvolvimento' | 'consultas' | 'recados'
+// Início é a home da criança (conteúdo educativo + documentos) — a primeira coisa que aparece.
+const tab = ref<Tab>('inicio')
 const tabs: { key: Tab; label: string; icon: typeof Syringe }[] = [
+  { key: 'inicio', label: 'Início', icon: Home },
   { key: 'vacinas', label: 'Vacinas', icon: Syringe },
   { key: 'crescimento', label: 'Crescimento', icon: TrendingUp },
   { key: 'desenvolvimento', label: 'Marcos', icon: Sparkles },
@@ -77,11 +81,14 @@ const loading = ref(true)
 const error = ref('')
 const growthLoading = ref(false)
 
+const firstName = computed(() => child.value?.fullName.trim().split(/\s+/)[0] ?? 'a criança')
+
 const growthType = ref<MeasurementType>('WEIGHT')
 const growthTypes: { key: MeasurementType; label: string; unit: string }[] = [
   { key: 'WEIGHT', label: 'Peso', unit: 'kg' },
   { key: 'HEIGHT', label: 'Estatura', unit: 'cm' },
   { key: 'HEAD_CIRCUMFERENCE', label: 'Perímetro cefálico', unit: 'cm' },
+  { key: 'BMI', label: 'IMC', unit: 'kg/m²' },
 ]
 
 const doseStyle: Record<DoseStatus, { label: string; cls: string }> = {
@@ -365,8 +372,13 @@ onMounted(load)
       </div>
 
       <template v-else>
+        <!-- Início: a home da criança (conteúdo educativo + documentos do consultório) -->
+        <section v-if="tab === 'inicio'">
+          <ChildHome :child-id="props.id" :first-name="firstName" />
+        </section>
+
         <!-- Vacinas -->
-        <section v-if="tab === 'vacinas'" class="animate-fade-in">
+        <section v-else-if="tab === 'vacinas'" class="animate-fade-in">
           <!-- Resumo: progresso e o que fazer a seguir -->
           <div class="surface-card p-4">
             <div class="flex items-baseline justify-between gap-3">
@@ -458,14 +470,15 @@ onMounted(load)
 
         <!-- Crescimento -->
         <section v-else-if="tab === 'crescimento'" class="animate-fade-in">
-          <div class="flex gap-1 rounded-control bg-surface-muted p-1" role="tablist">
+          <!-- Quatro indicadores: grade 2×2 para os rótulos longos (perímetro cefálico) caberem. -->
+          <div class="grid grid-cols-2 gap-1 rounded-control bg-surface-muted p-1" role="tablist">
             <button
               v-for="g in growthTypes"
               :key="g.key"
               type="button"
               role="tab"
               :aria-selected="growthType === g.key"
-              class="min-h-10 flex-1 rounded-[0.6rem] px-2 py-1.5 text-xs font-medium transition-smooth"
+              class="min-h-10 rounded-[0.6rem] px-2 py-1.5 text-xs font-medium transition-smooth"
               :class="
                 growthType === g.key ? 'bg-surface text-primary-strong shadow-soft' : 'text-muted'
               "
@@ -662,14 +675,14 @@ onMounted(load)
       class="glass fixed inset-x-0 bottom-0 z-40 border-t border-line/70 pb-safe"
       aria-label="Seções da caderneta"
     >
-      <div class="mx-auto grid w-full max-w-lg grid-cols-5" role="tablist">
+      <div class="mx-auto grid w-full max-w-lg grid-cols-6" role="tablist">
         <button
           v-for="t in tabs"
           :key="t.key"
           type="button"
           role="tab"
           :aria-selected="tab === t.key"
-          class="flex min-h-14 flex-col items-center justify-center gap-0.5 text-[0.7rem] font-medium transition-smooth"
+          class="flex min-h-14 flex-col items-center justify-center gap-0.5 px-0.5 text-[0.62rem] font-medium leading-tight transition-smooth"
           :class="tab === t.key ? 'text-primary-strong' : 'text-muted'"
           @click="tab = t.key"
         >
