@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { defineAsyncComponent, onMounted, ref } from 'vue'
+import { computed, defineAsyncComponent, onMounted, ref } from 'vue'
 import {
   cancelAppointment,
   completeAppointment,
@@ -9,6 +9,7 @@ import {
 } from '@/services/appointments'
 import { joinTelemedicine, endTelemedicine } from '@/services/telemedicine'
 import { getUserId } from '@/services/tokens'
+import { useScrollLock } from '@/composables/scrollLock'
 import { useAuthStore } from '@/stores/auth'
 // Vídeo (livekit-client) carregado sob demanda ao entrar na teleconsulta.
 const TelemedicineRoom = defineAsyncComponent(() => import('@/components/TelemedicineRoom.vue'))
@@ -46,6 +47,9 @@ const form = ref<{ scheduledAt: string; reason: string; modality: AppointmentMod
 const roomAppt = ref<Appointment | null>(null)
 const joinInfo = ref<TelemedicineJoin | null>(null)
 const joining = ref<string | null>(null)
+
+// Sala aberta: trava a rolagem do prontuário atrás do modal.
+useScrollLock(computed(() => roomAppt.value !== null && joinInfo.value !== null))
 
 async function enterRoom(a: Appointment) {
   joining.value = a.id
@@ -324,12 +328,15 @@ onMounted(load)
       </li>
     </ul>
 
-    <!-- Sala de teleconsulta -->
+    <!-- Sala de teleconsulta: overlay que preenche a viewport, centralizado e sem rolagem. -->
     <div
       v-if="roomAppt && joinInfo"
-      class="fixed inset-0 z-50 flex items-center justify-center bg-shade/70 p-4 backdrop-blur-sm"
+      class="fixed inset-0 z-50 flex flex-col bg-shade/80 p-4 backdrop-blur-sm sm:p-6"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Teleconsulta"
     >
-      <div class="flex h-[88vh] w-full max-w-6xl flex-col">
+      <div class="mx-auto flex h-full w-full max-w-6xl flex-col">
         <div class="mb-3 shrink-0 text-white">
           <h3 class="font-display text-lg font-semibold">Teleconsulta</h3>
           <p class="nums-tabular text-sm text-white/70">
