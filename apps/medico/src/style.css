@@ -15,6 +15,7 @@
   --color-surface: #ffffff; /* cartões e superfícies */
   --color-surface-muted: #f4f7fb; /* superfície rebaixada (cabeçalhos de tabela, trilhos) */
   --color-shade: #141a23; /* vídeo e scrims — escuro nos dois temas */
+  --color-stage: #0a0d13; /* palco da teleconsulta — mais escuro que o vídeo, p/ o card destacar */
 
   /* --- Primário (azul sereno) --- */
   --color-primary: #8fb4e3; /* ação — azul-periwinkle sereno */
@@ -96,6 +97,7 @@
     --color-surface: #161e29;
     --color-surface-muted: #1c2634;
     --color-shade: #0b0f16;
+    --color-stage: #05070b;
 
     --color-primary: #8fb4e3;
     --color-primary-strong: #a9c8ef; /* o azul de texto clareia para continuar legível */

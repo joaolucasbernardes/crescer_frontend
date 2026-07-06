@@ -51,7 +51,7 @@ async function onEnd() {
 </script>
 
 <template>
-  <div class="flex h-[100dvh] w-full flex-col bg-shade text-white">
+  <div class="flex h-[100dvh] w-full flex-col bg-stage text-white">
     <!-- Barra superior: marca + contexto da chamada -->
     <header class="flex shrink-0 items-center justify-between gap-3 px-4 py-3 sm:px-6">
       <div class="flex items-center gap-2.5">
