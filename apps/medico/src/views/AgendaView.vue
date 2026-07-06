@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import {
   getAgenda,
   confirmAppointment,
@@ -9,19 +9,9 @@ import {
   scheduleAppointment,
 } from '@/services/appointments'
 import { listPatients } from '@/services/patients'
-import { joinTelemedicine, endTelemedicine } from '@/services/telemedicine'
 import { getUserId } from '@/services/tokens'
-import { useScrollLock } from '@/composables/scrollLock'
 import { useAuthStore } from '@/stores/auth'
-// Vídeo (livekit-client) carregado sob demanda ao entrar na teleconsulta.
-const TelemedicineRoom = defineAsyncComponent(() => import('@/components/TelemedicineRoom.vue'))
-import type {
-  Appointment,
-  AppointmentModality,
-  AppointmentStatus,
-  Patient,
-  TelemedicineJoin,
-} from '@/types/api'
+import type { Appointment, AppointmentModality, AppointmentStatus, Patient } from '@/types/api'
 import {
   Calendar,
   ChevronLeft,
@@ -273,41 +263,10 @@ const createForm = ref<{
   modality: AppointmentModality
 }>({ patientId: '', patientQuery: '', time: '09:00', reason: '', modality: 'IN_PERSON' })
 
-// --- Teleconsulta (sala de vídeo) ---
-const roomAppt = ref<Appointment | null>(null)
-const joinInfo = ref<TelemedicineJoin | null>(null)
-const joining = ref<string | null>(null)
-
-// Sala aberta: trava a rolagem da agenda atrás do modal.
-useScrollLock(computed(() => roomAppt.value !== null && joinInfo.value !== null))
-
-async function enterRoom(a: Appointment) {
-  joining.value = a.id
-  error.value = ''
-  try {
-    joinInfo.value = await joinTelemedicine(a.patientId, a.id)
-    roomAppt.value = a
-  } catch (e) {
-    error.value =
-      (e as { response?: { data?: { message?: string } } })?.response?.data?.message ??
-      'Não foi possível entrar na teleconsulta.'
-  } finally {
-    joining.value = null
-  }
-}
-
-async function endRoom() {
-  const a = roomAppt.value
-  roomAppt.value = null
-  joinInfo.value = null
-  if (a) {
-    try {
-      await endTelemedicine(a.patientId, a.id)
-    } catch {
-      // encerrar no servidor é best-effort; a sala já foi desconectada no cliente
-    }
-    await load()
-  }
+// --- Teleconsulta: abre em aba própria (janela independente da videoconferência). ---
+function openRoom(a: Appointment) {
+  const url = `/teleconsulta/${a.patientId}/${a.id}?paciente=${encodeURIComponent(a.patientName)}`
+  window.open(url, '_blank', 'noopener')
 }
 
 const patientMatches = computed(() => {
@@ -575,9 +534,8 @@ onMounted(async () => {
                   v-if="
                     a.modality === 'TELEMEDICINE' && isActive(a) && a.telemedicineStatus !== 'ENDED'
                   "
-                  class="inline-flex items-center gap-1 rounded-control bg-primary-strong px-2.5 py-1.5 text-xs font-medium text-white dark:text-app transition-smooth hover:opacity-90 disabled:opacity-50"
-                  :disabled="joining === a.id"
-                  @click="enterRoom(a)"
+                  class="inline-flex items-center gap-1 rounded-control bg-primary-strong px-2.5 py-1.5 text-xs font-medium text-white dark:text-app transition-smooth hover:opacity-90"
+                  @click="openRoom(a)"
                 >
                   <Video :size="13" />
                   {{ a.telemedicineStatus === 'LIVE' ? 'Entrar' : 'Iniciar' }} teleconsulta
@@ -763,30 +721,6 @@ onMounted(async () => {
             </button>
           </div>
         </form>
-      </div>
-    </div>
-    <!-- Sala de teleconsulta: overlay que preenche a viewport, centralizado e sem rolagem. -->
-    <div
-      v-if="roomAppt && joinInfo"
-      class="fixed inset-0 z-50 flex flex-col bg-shade/80 p-4 backdrop-blur-sm sm:p-6"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Teleconsulta"
-    >
-      <div class="mx-auto flex h-full w-full max-w-6xl flex-col">
-        <div class="mb-3 flex shrink-0 items-center justify-between text-white">
-          <div>
-            <h3 class="font-display text-lg font-semibold">Teleconsulta</h3>
-            <p class="text-sm text-white/70">{{ roomAppt.patientName }}</p>
-          </div>
-        </div>
-        <TelemedicineRoom
-          :server-url="joinInfo.serverUrl"
-          :token="joinInfo.token"
-          :patient-id="roomAppt.patientId"
-          peer-label="o responsável"
-          @end="endRoom"
-        />
       </div>
     </div>
   </section>

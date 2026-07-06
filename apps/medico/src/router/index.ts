@@ -28,6 +28,13 @@ const router = createRouter({
       component: () => import('@/views/AgendaView.vue'),
     },
     {
+      // Sala de teleconsulta em aba própria (janela independente, sem a navegação do painel).
+      path: '/teleconsulta/:patientId/:appointmentId',
+      name: 'teleconsulta',
+      component: () => import('@/views/TelemedicineCallView.vue'),
+      props: true,
+    },
+    {
       path: '/admin',
       name: 'admin',
       component: () => import('@/views/AdminView.vue'),

@@ -11,7 +11,8 @@ const router = useRouter()
 const route = useRoute()
 const { dark, toggle } = useTheme()
 
-const showChrome = computed(() => route.name !== 'login')
+// A teleconsulta abre em aba própria: janela independente, sem a sidebar e sem os avisos do painel.
+const showChrome = computed(() => route.name !== 'login' && route.name !== 'teleconsulta')
 const mobileSidebarOpen = ref(false)
 
 // Cada seção tem uma identidade de cor pastel — dá riqueza sem comprometer a leitura.
