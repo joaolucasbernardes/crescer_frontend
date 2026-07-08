@@ -28,6 +28,18 @@ const router = createRouter({
       component: () => import('@/views/AgendaView.vue'),
     },
     {
+      path: '/financeiro',
+      name: 'financeiro',
+      component: () => import('@/views/FinanceiroView.vue'),
+    },
+    {
+      // Recibo em página de impressão limpa (sem a navegação do painel).
+      path: '/financeiro/recibo/:id',
+      name: 'recibo-print',
+      component: () => import('@/views/ReceiptPrintView.vue'),
+      props: true,
+    },
+    {
       // Sala de teleconsulta em aba própria (janela independente, sem a navegação do painel).
       path: '/teleconsulta/:patientId/:appointmentId',
       name: 'teleconsulta',

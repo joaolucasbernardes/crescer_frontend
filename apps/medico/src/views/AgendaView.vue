@@ -9,9 +9,17 @@ import {
   scheduleAppointment,
 } from '@/services/appointments'
 import { listPatients } from '@/services/patients'
+import { listServiceTypes } from '@/services/billing'
 import { getUserId } from '@/services/tokens'
 import { useAuthStore } from '@/stores/auth'
-import type { Appointment, AppointmentModality, AppointmentStatus, Patient } from '@/types/api'
+import type {
+  Appointment,
+  AppointmentModality,
+  AppointmentStatus,
+  Patient,
+  ServiceType,
+} from '@/types/api'
+import { formatMoney } from '@/utils/format'
 import {
   Calendar,
   ChevronLeft,
@@ -253,6 +261,7 @@ async function submitReschedule(a: Appointment) {
 
 // --- Nova consulta ---
 const patients = ref<Patient[]>([])
+const serviceTypes = ref<ServiceType[]>([])
 const showCreate = ref(false)
 const creating = ref(false)
 const createForm = ref<{
@@ -261,7 +270,15 @@ const createForm = ref<{
   time: string
   reason: string
   modality: AppointmentModality
-}>({ patientId: '', patientQuery: '', time: '09:00', reason: '', modality: 'IN_PERSON' })
+  serviceTypeId: string
+}>({
+  patientId: '',
+  patientQuery: '',
+  time: '09:00',
+  reason: '',
+  modality: 'IN_PERSON',
+  serviceTypeId: '',
+})
 
 // --- Teleconsulta: abre em aba própria (janela independente da videoconferência). ---
 function openRoom(a: Appointment) {
@@ -283,6 +300,7 @@ function openCreate() {
     time: '09:00',
     reason: '',
     modality: 'IN_PERSON',
+    serviceTypeId: '',
   }
 }
 function pickPatient(p: Patient) {
@@ -307,6 +325,7 @@ async function submitCreate() {
       // Na telemedicina, o médico logado é o responsável (anfitrião) pela sala.
       professionalId:
         createForm.value.modality === 'TELEMEDICINE' ? (getUserId() ?? undefined) : undefined,
+      serviceTypeId: createForm.value.serviceTypeId || undefined,
     })
     showCreate.value = false
     await load()
@@ -325,6 +344,11 @@ onMounted(async () => {
     patients.value = (await listPatients(0, 200)).content
   } catch {
     // a agenda funciona sem a lista; só desabilita o autocomplete de paciente
+  }
+  try {
+    serviceTypes.value = await listServiceTypes()
+  } catch {
+    // sem a tabela de preços, o agendamento segue sem o tipo de atendimento
   }
 })
 </script>
@@ -712,6 +736,16 @@ onMounted(async () => {
               placeholder="Ex.: puericultura, retorno…"
               class="field"
             />
+          </div>
+
+          <div v-if="serviceTypes.length">
+            <label class="field-label" for="ap-service">Tipo de atendimento (opcional)</label>
+            <select id="ap-service" v-model="createForm.serviceTypeId" class="field">
+              <option value="">Sem tipo definido</option>
+              <option v-for="s in serviceTypes" :key="s.id" :value="s.id">
+                {{ s.name }} — {{ formatMoney(s.price) }}
+              </option>
+            </select>
           </div>
 
           <div class="flex items-center justify-end gap-3 pt-1">

@@ -4,15 +4,17 @@ import { useRouter, useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useTheme } from '@/composables/theme'
 import NotificationDock from '@/components/NotificationDock.vue'
-import { Users, Calendar, ShieldCheck, LogOut, Menu, Moon, X } from 'lucide-vue-next'
+import { Users, Calendar, Receipt, ShieldCheck, LogOut, Menu, Moon, X } from 'lucide-vue-next'
 
 const auth = useAuthStore()
 const router = useRouter()
 const route = useRoute()
 const { dark, toggle } = useTheme()
 
-// A teleconsulta abre em aba própria: janela independente, sem a sidebar e sem os avisos do painel.
-const showChrome = computed(() => route.name !== 'login' && route.name !== 'teleconsulta')
+// A teleconsulta abre em aba própria e o recibo em página de impressão limpa: ambos sem a sidebar.
+const showChrome = computed(
+  () => route.name !== 'login' && route.name !== 'teleconsulta' && route.name !== 'recibo-print',
+)
 const mobileSidebarOpen = ref(false)
 
 // Cada seção tem uma identidade de cor pastel — dá riqueza sem comprometer a leitura.
@@ -32,6 +34,14 @@ const careItems = [
     tint: 'tint-peach',
     accent: 'text-primary-strong',
     chip: 'bg-peach-soft',
+  },
+  {
+    to: '/financeiro',
+    label: 'Financeiro',
+    icon: Receipt,
+    tint: 'tint-butter',
+    accent: 'text-primary-strong',
+    chip: 'bg-butter-soft',
   },
 ]
 

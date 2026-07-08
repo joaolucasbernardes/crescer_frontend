@@ -7,10 +7,11 @@ import {
   listAppointments,
   scheduleAppointment,
 } from '@/services/appointments'
+import { listServiceTypes } from '@/services/billing'
 import { getUserId } from '@/services/tokens'
 import { useAuthStore } from '@/stores/auth'
-import type { Appointment, AppointmentModality, AppointmentStatus } from '@/types/api'
-import { formatDateTime } from '@/utils/format'
+import type { Appointment, AppointmentModality, AppointmentStatus, ServiceType } from '@/types/api'
+import { formatDateTime, formatMoney } from '@/utils/format'
 import {
   CalendarDays,
   Plus,
@@ -28,11 +29,26 @@ const appointments = ref<Appointment[]>([])
 const loading = ref(true)
 const error = ref('')
 const showForm = ref(false)
-const form = ref<{ scheduledAt: string; reason: string; modality: AppointmentModality }>({
+const serviceTypes = ref<ServiceType[]>([])
+const form = ref<{
+  scheduledAt: string
+  reason: string
+  modality: AppointmentModality
+  serviceTypeId: string
+}>({
   scheduledAt: '',
   reason: '',
   modality: 'IN_PERSON',
+  serviceTypeId: '',
 })
+
+async function loadServiceTypes() {
+  try {
+    serviceTypes.value = await listServiceTypes()
+  } catch {
+    // O agendamento funciona sem a tabela de preços; só não oferece o tipo de atendimento.
+  }
+}
 
 // --- Teleconsulta: abre em aba própria (janela independente da videoconferência). ---
 function openRoom(a: Appointment) {
@@ -75,8 +91,9 @@ async function submit() {
       // Na telemedicina, o médico logado é o responsável (anfitrião) pela sala.
       professionalId:
         form.value.modality === 'TELEMEDICINE' ? (getUserId() ?? undefined) : undefined,
+      serviceTypeId: form.value.serviceTypeId || undefined,
     })
-    form.value = { scheduledAt: '', reason: '', modality: 'IN_PERSON' }
+    form.value = { scheduledAt: '', reason: '', modality: 'IN_PERSON', serviceTypeId: '' }
     showForm.value = false
     await load()
   } catch (e) {
@@ -97,7 +114,10 @@ async function act(action: 'confirm' | 'cancel' | 'complete', id: string) {
   }
 }
 
-onMounted(load)
+onMounted(() => {
+  load()
+  loadServiceTypes()
+})
 </script>
 
 <template>
@@ -182,6 +202,21 @@ onMounted(load)
           >
             A teleconsulta precisa ser agendada por um médico (o anfitrião da sala).
           </p>
+        </div>
+        <div v-if="serviceTypes.length" class="mt-4">
+          <label class="mb-1.5 block text-sm font-medium text-muted" for="ap-service"
+            >Tipo de atendimento (opcional)</label
+          >
+          <select
+            id="ap-service"
+            v-model="form.serviceTypeId"
+            class="w-full rounded-control border border-line bg-surface px-3 py-2.5 transition-smooth focus:border-primary-strong focus:outline-none"
+          >
+            <option value="">Sem tipo definido</option>
+            <option v-for="s in serviceTypes" :key="s.id" :value="s.id">
+              {{ s.name }} — {{ formatMoney(s.price) }}
+            </option>
+          </select>
         </div>
         <div class="mt-4">
           <button
