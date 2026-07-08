@@ -2,6 +2,13 @@
 
 const dateFmt = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'medium' })
 const dateTimeFmt = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'medium', timeStyle: 'short' })
+const moneyFmt = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
+
+/** Valor em reais → moeda pt-BR (R$ 1.234,56). Use com nums-tabular para alinhar os dígitos. */
+export function formatMoney(value: number | null | undefined): string {
+  if (value == null) return '—'
+  return moneyFmt.format(value)
+}
 
 /** Data ISO (yyyy-MM-dd) → dd/mm/aaaa, sem deslocar fuso. */
 export function formatDate(iso: string | null | undefined): string {

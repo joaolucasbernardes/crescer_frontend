@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatAge, formatDate } from './format'
+import { formatAge, formatDate, formatMoney } from './format'
 
 describe('formatDate', () => {
   it('mostra a data informada sem deslocar por fuso horário', () => {
@@ -13,6 +13,21 @@ describe('formatDate', () => {
   it('retorna travessão para valor ausente', () => {
     expect(formatDate(null)).toBe('—')
     expect(formatDate(undefined)).toBe('—')
+  })
+})
+
+describe('formatMoney', () => {
+  // O Intl separa o símbolo do valor por espaço não-quebrável; normaliza para comparar.
+  const norm = (s: string) => s.replace(/\s/g, ' ')
+
+  it('formata em reais com duas casas', () => {
+    expect(norm(formatMoney(150))).toBe('R$ 150,00')
+    expect(norm(formatMoney(1234.5))).toBe('R$ 1.234,50')
+  })
+
+  it('retorna travessão para valor ausente', () => {
+    expect(formatMoney(null)).toBe('—')
+    expect(formatMoney(undefined)).toBe('—')
   })
 })
 
