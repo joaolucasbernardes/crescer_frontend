@@ -277,6 +277,10 @@ export interface Appointment {
   modality: AppointmentModality
   professionalId: string | null
   professionalName: string | null
+  // Tipo de atendimento (tabela de preços) — nulo quando não informado.
+  serviceTypeId: string | null
+  serviceName: string | null
+  servicePrice: number | null
   telemedicineStatus: TelemedicineStatus | null
   createdAt: string
 }
@@ -286,6 +290,7 @@ export interface ScheduleAppointmentInput {
   reason?: string
   modality: AppointmentModality
   professionalId?: string
+  serviceTypeId?: string
 }
 
 // Situação da sala — o que a tela de espera do responsável consulta em polling.
@@ -447,6 +452,129 @@ export interface CreateUserInput {
   email: string
   password: string
   roles: Role[]
+}
+
+// --- Financeiro (billing) ---
+
+// Categoria do tipo de atendimento — dá cor/rótulo e agrupa relatórios.
+export type ServiceTypeKind =
+  | 'CONSULTATION'
+  | 'URGENT'
+  | 'RETURN'
+  | 'PROCEDURE'
+  | 'TELEMEDICINE'
+  | 'OTHER'
+
+// Item da tabela de preços da clínica. Valores monetários em número (reais), nunca string.
+export interface ServiceType {
+  id: string
+  name: string
+  description: string | null
+  price: number
+  kind: ServiceTypeKind
+  active: boolean
+}
+
+export interface CreateServiceTypeInput {
+  name: string
+  description?: string
+  price: number
+  kind: ServiceTypeKind
+}
+
+export type UpdateServiceTypeInput = CreateServiceTypeInput
+
+export type ChargeStatus = 'PENDING' | 'PAID' | 'CANCELLED'
+
+export type PaymentMethod =
+  | 'PIX'
+  | 'CREDIT_CARD'
+  | 'DEBIT_CARD'
+  | 'CASH'
+  | 'BANK_TRANSFER'
+  | 'HEALTH_INSURANCE'
+
+// Conta a receber. receiptId/receiptNumber vêm preenchidos quando já há recibo (cobrança paga).
+export interface Charge {
+  id: string
+  patientId: string
+  patientName: string
+  appointmentId: string | null
+  serviceTypeId: string | null
+  description: string
+  amount: number
+  status: ChargeStatus
+  paymentMethod: PaymentMethod | null
+  paidAt: string | null
+  payerName: string | null
+  payerDocument: string | null
+  notes: string | null
+  receiptId: string | null
+  receiptNumber: number | null
+  createdAt: string
+}
+
+export interface CreateChargeInput {
+  patientId: string
+  serviceTypeId?: string
+  description: string
+  amount: number
+  notes?: string
+}
+
+export interface RegisterPaymentInput {
+  method: PaymentMethod
+  paidAt?: string
+  payerName?: string
+  payerDocument?: string
+}
+
+// Números do painel numa janela de tempo.
+export interface BillingSummary {
+  from: string
+  to: string
+  received: number
+  pending: number
+  receivedCount: number
+  averageTicket: number
+}
+
+// Recibo fiscal (snapshots do momento da emissão). voidedAt preenchido quando estornado.
+export interface Receipt {
+  id: string
+  number: number
+  issuedAt: string
+  amount: number
+  description: string
+  patientName: string
+  payerName: string | null
+  payerDocument: string | null
+  paymentMethod: PaymentMethod | null
+  clinicName: string
+  clinicCnpj: string | null
+  clinicAddress: string | null
+  clinicPhone: string | null
+  issuerName: string | null
+  issuerRegistration: string | null
+  voidedAt: string | null
+}
+
+// Dados fiscais da clínica exibidos no recibo (nome obrigatório; o resto opcional).
+export interface ClinicBillingProfile {
+  name: string
+  cnpj: string | null
+  address: string | null
+  phone: string | null
+  issuerName: string | null
+  issuerRegistration: string | null
+}
+
+export interface UpdateClinicBillingProfileInput {
+  cnpj?: string
+  address?: string
+  phone?: string
+  issuerName?: string
+  issuerRegistration?: string
 }
 
 export interface AuditEntry {
