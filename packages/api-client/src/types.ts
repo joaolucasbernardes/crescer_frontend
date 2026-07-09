@@ -289,8 +289,22 @@ export interface ScheduleAppointmentInput {
   scheduledAt: string
   reason?: string
   modality: AppointmentModality
-  professionalId?: string
+  // Médico responsável (obrigatório) — precisa estar vinculado ao paciente.
+  professionalId: string
   serviceTypeId?: string
+}
+
+// Médico da clínica, para os seletores da equipe (cadastro de paciente, agenda).
+export interface Doctor {
+  id: string
+  name: string
+}
+
+// Médico vinculado a um paciente (painel de médicos do prontuário).
+export interface PatientDoctor {
+  doctorId: string
+  doctorName: string
+  assignedAt: string
 }
 
 // Situação da sala — o que a tela de espera do responsável consulta em polling.

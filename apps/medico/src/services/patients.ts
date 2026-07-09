@@ -23,6 +23,8 @@ export interface UpdatePatientInput {
 export interface CreatePatientInput extends UpdatePatientInput {
   // Responsável obrigatório: o backend cria criança + responsável + consentimento numa transação.
   guardian: PrimaryGuardianInput
+  // Ao menos um médico responsável: define de quem a criança é paciente (agenda, escopo de acesso).
+  doctorIds: string[]
 }
 
 export async function listPatients(page = 0, size = 20): Promise<PagedResponse<Patient>> {

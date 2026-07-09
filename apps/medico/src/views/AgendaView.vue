@@ -10,13 +10,13 @@ import {
 } from '@/services/appointments'
 import { listPatients } from '@/services/patients'
 import { listServiceTypes } from '@/services/billing'
-import { getUserId } from '@/services/tokens'
-import { useAuthStore } from '@/stores/auth'
+import { listPatientDoctors } from '@/services/doctors'
 import type {
   Appointment,
   AppointmentModality,
   AppointmentStatus,
   Patient,
+  PatientDoctor,
   ServiceType,
 } from '@/types/api'
 import { formatMoney } from '@/utils/format'
@@ -35,8 +35,6 @@ import {
   Search,
   Video,
 } from 'lucide-vue-next'
-
-const auth = useAuthStore()
 
 const WEEKDAYS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb']
 const MONTHS = [
@@ -262,11 +260,15 @@ async function submitReschedule(a: Appointment) {
 // --- Nova consulta ---
 const patients = ref<Patient[]>([])
 const serviceTypes = ref<ServiceType[]>([])
+// Médicos vinculados ao paciente escolhido — só eles podem ser agendados para ele.
+const patientDoctors = ref<PatientDoctor[]>([])
+const loadingDoctors = ref(false)
 const showCreate = ref(false)
 const creating = ref(false)
 const createForm = ref<{
   patientId: string
   patientQuery: string
+  professionalId: string
   time: string
   reason: string
   modality: AppointmentModality
@@ -274,6 +276,7 @@ const createForm = ref<{
 }>({
   patientId: '',
   patientQuery: '',
+  professionalId: '',
   time: '09:00',
   reason: '',
   modality: 'IN_PERSON',
@@ -294,26 +297,44 @@ const patientMatches = computed(() => {
 
 function openCreate() {
   showCreate.value = true
+  patientDoctors.value = []
   createForm.value = {
     patientId: '',
     patientQuery: '',
+    professionalId: '',
     time: '09:00',
     reason: '',
     modality: 'IN_PERSON',
     serviceTypeId: '',
   }
 }
-function pickPatient(p: Patient) {
+// Ao escolher o paciente, carrega só os médicos vinculados a ele (evita agendar com quem não o
+// atende). Com um único médico, já deixa selecionado.
+async function pickPatient(p: Patient) {
   createForm.value.patientId = p.id
   createForm.value.patientQuery = p.fullName
+  createForm.value.professionalId = ''
+  loadingDoctors.value = true
+  try {
+    patientDoctors.value = await listPatientDoctors(p.id)
+    if (patientDoctors.value.length === 1) {
+      createForm.value.professionalId = patientDoctors.value[0].doctorId
+    }
+  } catch {
+    patientDoctors.value = []
+  } finally {
+    loadingDoctors.value = false
+  }
 }
 function clearPatient() {
   createForm.value.patientId = ''
   createForm.value.patientQuery = ''
+  createForm.value.professionalId = ''
+  patientDoctors.value = []
 }
 
 async function submitCreate() {
-  if (!createForm.value.patientId) return
+  if (!createForm.value.patientId || !createForm.value.professionalId) return
   creating.value = true
   error.value = ''
   try {
@@ -322,9 +343,7 @@ async function submitCreate() {
       scheduledAt,
       reason: createForm.value.reason.trim() || undefined,
       modality: createForm.value.modality,
-      // Na telemedicina, o médico logado é o responsável (anfitrião) pela sala.
-      professionalId:
-        createForm.value.modality === 'TELEMEDICINE' ? (getUserId() ?? undefined) : undefined,
+      professionalId: createForm.value.professionalId,
       serviceTypeId: createForm.value.serviceTypeId || undefined,
     })
     showCreate.value = false
@@ -669,6 +688,38 @@ onMounted(async () => {
             </template>
           </div>
 
+          <!-- Médico responsável: só os vinculados ao paciente escolhido (evita quebra). -->
+          <div v-if="createForm.patientId">
+            <label class="field-label" for="ap-doctor">Médico responsável</label>
+            <select
+              v-if="patientDoctors.length"
+              id="ap-doctor"
+              v-model="createForm.professionalId"
+              class="field"
+            >
+              <option value="" disabled>Selecione o médico…</option>
+              <option v-for="d in patientDoctors" :key="d.doctorId" :value="d.doctorId">
+                {{ d.doctorName }}
+              </option>
+            </select>
+            <p v-else-if="loadingDoctors" class="px-1 py-2 text-xs text-muted">
+              Carregando médicos…
+            </p>
+            <p
+              v-else
+              class="rounded-control border border-line bg-surface-muted/50 px-3 py-2 text-xs text-muted"
+            >
+              Este paciente não tem médico vinculado.
+              <router-link
+                :to="`/patients/${createForm.patientId}?tab=doctors`"
+                class="font-medium text-primary-strong hover:underline"
+              >
+                Vincule um médico
+              </router-link>
+              no perfil para poder agendar.
+            </p>
+          </div>
+
           <!-- Modalidade: presencial ou telemedicina -->
           <div>
             <span class="field-label">Modalidade</span>
@@ -698,12 +749,6 @@ onMounted(async () => {
                 <Video :size="15" /> Telemedicina
               </button>
             </div>
-            <p
-              v-if="createForm.modality === 'TELEMEDICINE' && !auth.isDoctor && !auth.isAdmin"
-              class="mt-1.5 text-xs text-danger"
-            >
-              A teleconsulta precisa ser agendada por um médico (o anfitrião da sala).
-            </p>
           </div>
 
           <div class="grid grid-cols-2 gap-3">
@@ -738,19 +783,37 @@ onMounted(async () => {
             />
           </div>
 
-          <div v-if="serviceTypes.length">
-            <label class="field-label" for="ap-service">Tipo de atendimento (opcional)</label>
-            <select id="ap-service" v-model="createForm.serviceTypeId" class="field">
-              <option value="">Sem tipo definido</option>
+          <div>
+            <label class="field-label" for="ap-service">Tipo de atendimento</label>
+            <select
+              v-if="serviceTypes.length"
+              id="ap-service"
+              v-model="createForm.serviceTypeId"
+              class="field"
+            >
+              <option value="">Sem tipo — não gera cobrança</option>
               <option v-for="s in serviceTypes" :key="s.id" :value="s.id">
                 {{ s.name }} — {{ formatMoney(s.price) }}
               </option>
             </select>
+            <p
+              v-else
+              class="rounded-control border border-line bg-surface-muted/50 px-3 py-2 text-xs text-muted"
+            >
+              Nenhum tipo cadastrado.
+              <router-link to="/financeiro" class="font-medium text-primary-strong hover:underline">
+                Cadastre a tabela de preços
+              </router-link>
+              para gerar a cobrança ao concluir a consulta.
+            </p>
           </div>
 
           <div class="flex items-center justify-end gap-3 pt-1">
             <button type="button" class="btn-ghost" @click="showCreate = false">Cancelar</button>
-            <button class="btn-primary" :disabled="!createForm.patientId || creating">
+            <button
+              class="btn-primary"
+              :disabled="!createForm.patientId || !createForm.professionalId || creating"
+            >
               {{ creating ? 'Agendando…' : 'Agendar consulta' }}
             </button>
           </div>

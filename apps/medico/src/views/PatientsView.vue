@@ -2,7 +2,8 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { createPatient, listPatients } from '@/services/patients'
-import type { AddressInput, BiologicalSex, Patient, Relationship } from '@/types/api'
+import { listDoctors } from '@/services/doctors'
+import type { AddressInput, BiologicalSex, Doctor, Patient, Relationship } from '@/types/api'
 import {
   UserPlus,
   ChevronRight,
@@ -13,6 +14,7 @@ import {
   Mars,
   Sparkles,
   UserCheck,
+  Stethoscope,
   Phone,
   Mail,
   IdCard,
@@ -22,6 +24,7 @@ import {
 
 const router = useRouter()
 const patients = ref<Patient[]>([])
+const doctors = ref<Doctor[]>([])
 const loading = ref(true)
 const error = ref('')
 const showForm = ref(false)
@@ -51,6 +54,7 @@ type PatientForm = {
   fullName: string
   birthDate: string
   sex: BiologicalSex
+  doctorIds: string[]
   guardian: {
     fullName: string
     phone: string
@@ -67,6 +71,7 @@ function blankForm(): PatientForm {
     fullName: '',
     birthDate: '',
     sex: 'MALE',
+    doctorIds: [],
     guardian: {
       fullName: '',
       phone: '',
@@ -88,6 +93,14 @@ function blankForm(): PatientForm {
 }
 
 const form = ref<PatientForm>(blankForm())
+
+// Alterna um médico responsável na seleção do cadastro (≥1 obrigatório).
+function toggleDoctor(id: string) {
+  const list = form.value.doctorIds
+  const i = list.indexOf(id)
+  if (i === -1) list.push(id)
+  else list.splice(i, 1)
+}
 
 // Só envia o endereço se algo foi preenchido (minimização LGPD); campos vazios viram undefined.
 function cleanAddress(a: AddressForm): AddressInput | undefined {
@@ -194,7 +207,16 @@ async function load() {
   }
 }
 
+async function loadDoctors() {
+  try {
+    doctors.value = await listDoctors()
+  } catch {
+    // O cadastro depende de médicos; se falhar, o formulário mostra o estado vazio orientando.
+  }
+}
+
 async function submit() {
+  if (!form.value.doctorIds.length) return
   submitting.value = true
   error.value = ''
   try {
@@ -203,6 +225,7 @@ async function submit() {
       fullName: form.value.fullName.trim(),
       birthDate: form.value.birthDate,
       sex: form.value.sex,
+      doctorIds: form.value.doctorIds,
       guardian: {
         fullName: g.fullName.trim(),
         phone: g.phone.trim(),
@@ -227,7 +250,10 @@ function open(id: string) {
   router.push(`/patients/${id}`)
 }
 
-onMounted(load)
+onMounted(() => {
+  load()
+  loadDoctors()
+})
 </script>
 
 <template>
@@ -292,7 +318,43 @@ onMounted(load)
           </div>
         </div>
 
-        <!-- Seção 2: responsável legal (obrigatório) -->
+        <!-- Seção 2: médico(s) responsável(is) — ao menos um; define de quem a criança é paciente. -->
+        <div class="my-6 border-t border-line" />
+        <h3 class="mb-2 flex items-center gap-2 text-sm font-semibold text-ink">
+          <span class="section-icon tint-mint text-primary-strong"><Stethoscope :size="16" /></span>
+          Médico(s) responsável(is)
+        </h3>
+        <p class="mb-3 text-sm text-muted">
+          A criança fica vinculada a quem vai atendê-la — só esses médicos aparecem na agenda dela.
+          Selecione ao menos um; é possível acrescentar outros depois no perfil.
+        </p>
+        <div v-if="doctors.length" class="flex flex-wrap gap-2">
+          <button
+            v-for="d in doctors"
+            :key="d.id"
+            type="button"
+            class="inline-flex items-center gap-1.5 rounded-pill border px-3 py-1.5 text-sm font-medium transition-smooth"
+            :class="
+              form.doctorIds.includes(d.id)
+                ? 'border-primary bg-sky-soft text-primary-strong'
+                : 'border-line text-muted hover:border-primary/40 hover:text-ink'
+            "
+            :aria-pressed="form.doctorIds.includes(d.id)"
+            @click="toggleDoctor(d.id)"
+          >
+            <Stethoscope :size="13" />
+            {{ d.name }}
+          </button>
+        </div>
+        <p
+          v-else
+          class="rounded-control border border-line bg-surface-muted/50 px-3 py-2 text-sm text-muted"
+        >
+          Nenhum médico cadastrado. Cadastre um médico na Administração para poder registrar
+          pacientes.
+        </p>
+
+        <!-- Seção 3: responsável legal (obrigatório) -->
         <div class="my-6 border-t border-line" />
         <h3 class="mb-2 flex items-center gap-2 text-sm font-semibold text-ink">
           <span class="section-icon tint-mint text-primary-strong"><UserCheck :size="16" /></span>
@@ -428,10 +490,13 @@ onMounted(load)
           <button type="button" class="btn-ghost" :disabled="submitting" @click="showForm = false">
             Cancelar
           </button>
-          <button class="btn-primary" :disabled="submitting">
+          <button class="btn-primary" :disabled="submitting || !form.doctorIds.length">
             {{ submitting ? 'Salvando…' : 'Salvar paciente e responsável' }}
           </button>
         </div>
+        <p v-if="!form.doctorIds.length" class="mt-2 text-right text-xs text-muted">
+          Selecione ao menos um médico responsável para salvar.
+        </p>
       </form>
     </div>
 

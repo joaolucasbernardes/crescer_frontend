@@ -9,6 +9,7 @@ import EducationPanel from '@/components/EducationPanel.vue'
 import GuardianPanel from '@/components/GuardianPanel.vue'
 import MessagePanel from '@/components/MessagePanel.vue'
 import MilestonePanel from '@/components/MilestonePanel.vue'
+import PatientDoctorPanel from '@/components/PatientDoctorPanel.vue'
 import PatientEditPanel from '@/components/PatientEditPanel.vue'
 import PatientOverview from '@/components/PatientOverview.vue'
 import PrescriptionPanel from '@/components/PrescriptionPanel.vue'
@@ -33,6 +34,7 @@ import {
   Syringe,
   CalendarDays,
   UserCheck,
+  Stethoscope,
   MessageSquare,
   Paperclip,
   GraduationCap,
@@ -95,6 +97,7 @@ type TabKey =
   | 'vaccines'
   | 'appointments'
   | 'guardians'
+  | 'doctors'
   | 'attachments'
   | 'education'
 
@@ -108,9 +111,11 @@ const tabs: { key: TabKey; label: string; icon: typeof LayoutDashboard; tint: st
   { key: 'vaccines', label: 'Vacinas', icon: Syringe, tint: 'tint-peach' },
   { key: 'appointments', label: 'Agenda', icon: CalendarDays, tint: 'tint-peach' },
   { key: 'guardians', label: 'Responsáveis', icon: UserCheck, tint: 'tint-mint' },
+  { key: 'doctors', label: 'Médicos', icon: Stethoscope, tint: 'tint-mint' },
   { key: 'attachments', label: 'Anexos', icon: Paperclip, tint: 'tint-lavender' },
   { key: 'education', label: 'Conteúdo', icon: GraduationCap, tint: 'tint-butter' },
 ]
+
 function resolveTab(value: unknown): TabKey {
   return tabs.some((t) => t.key === value) ? (value as TabKey) : 'overview'
 }
@@ -410,6 +415,7 @@ watch(() => props.id, load)
         <VaccinationTab v-else-if="active === 'vaccines'" :patient-id="patient.id" />
         <AppointmentPanel v-else-if="active === 'appointments'" :patient-id="patient.id" />
         <GuardianPanel v-else-if="active === 'guardians'" :patient-id="patient.id" />
+        <PatientDoctorPanel v-else-if="active === 'doctors'" :patient-id="patient.id" />
         <AttachmentPanel v-else-if="active === 'attachments'" :patient-id="patient.id" />
         <EducationPanel v-else-if="active === 'education'" :patient-id="patient.id" />
       </div>

@@ -8,9 +8,14 @@ import {
   scheduleAppointment,
 } from '@/services/appointments'
 import { listServiceTypes } from '@/services/billing'
-import { getUserId } from '@/services/tokens'
-import { useAuthStore } from '@/stores/auth'
-import type { Appointment, AppointmentModality, AppointmentStatus, ServiceType } from '@/types/api'
+import { listPatientDoctors } from '@/services/doctors'
+import type {
+  Appointment,
+  AppointmentModality,
+  AppointmentStatus,
+  PatientDoctor,
+  ServiceType,
+} from '@/types/api'
 import { formatDateTime, formatMoney } from '@/utils/format'
 import {
   CalendarDays,
@@ -23,22 +28,25 @@ import {
 } from 'lucide-vue-next'
 
 const props = defineProps<{ patientId: string }>()
-const auth = useAuthStore()
 
 const appointments = ref<Appointment[]>([])
 const loading = ref(true)
 const error = ref('')
 const showForm = ref(false)
 const serviceTypes = ref<ServiceType[]>([])
+// Médicos vinculados a este paciente — só eles podem ser o responsável pela consulta.
+const patientDoctors = ref<PatientDoctor[]>([])
 const form = ref<{
   scheduledAt: string
   reason: string
   modality: AppointmentModality
+  professionalId: string
   serviceTypeId: string
 }>({
   scheduledAt: '',
   reason: '',
   modality: 'IN_PERSON',
+  professionalId: '',
   serviceTypeId: '',
 })
 
@@ -47,6 +55,17 @@ async function loadServiceTypes() {
     serviceTypes.value = await listServiceTypes()
   } catch {
     // O agendamento funciona sem a tabela de preços; só não oferece o tipo de atendimento.
+  }
+}
+
+async function loadPatientDoctors() {
+  try {
+    patientDoctors.value = await listPatientDoctors(props.patientId)
+    if (patientDoctors.value.length === 1) {
+      form.value.professionalId = patientDoctors.value[0].doctorId
+    }
+  } catch {
+    patientDoctors.value = []
   }
 }
 
@@ -83,17 +102,22 @@ async function load() {
 }
 
 async function submit() {
+  if (!form.value.professionalId) return
   try {
     await scheduleAppointment(props.patientId, {
       scheduledAt: new Date(form.value.scheduledAt).toISOString(),
       reason: form.value.reason || undefined,
       modality: form.value.modality,
-      // Na telemedicina, o médico logado é o responsável (anfitrião) pela sala.
-      professionalId:
-        form.value.modality === 'TELEMEDICINE' ? (getUserId() ?? undefined) : undefined,
+      professionalId: form.value.professionalId,
       serviceTypeId: form.value.serviceTypeId || undefined,
     })
-    form.value = { scheduledAt: '', reason: '', modality: 'IN_PERSON', serviceTypeId: '' }
+    form.value = {
+      scheduledAt: '',
+      reason: '',
+      modality: 'IN_PERSON',
+      professionalId: patientDoctors.value.length === 1 ? patientDoctors.value[0].doctorId : '',
+      serviceTypeId: '',
+    }
     showForm.value = false
     await load()
   } catch (e) {
@@ -117,6 +141,7 @@ async function act(action: 'confirm' | 'cancel' | 'complete', id: string) {
 onMounted(() => {
   load()
   loadServiceTypes()
+  loadPatientDoctors()
 })
 </script>
 
@@ -196,31 +221,66 @@ onMounted(() => {
               <Video :size="15" /> Telemedicina
             </button>
           </div>
-          <p
-            v-if="form.modality === 'TELEMEDICINE' && !auth.isDoctor && !auth.isAdmin"
-            class="mt-1.5 text-xs text-danger"
-          >
-            A teleconsulta precisa ser agendada por um médico (o anfitrião da sala).
-          </p>
         </div>
-        <div v-if="serviceTypes.length" class="mt-4">
-          <label class="mb-1.5 block text-sm font-medium text-muted" for="ap-service"
-            >Tipo de atendimento (opcional)</label
+        <div class="mt-4">
+          <label class="mb-1.5 block text-sm font-medium text-muted" for="ap-doctor"
+            >Médico responsável</label
           >
           <select
+            v-if="patientDoctors.length"
+            id="ap-doctor"
+            v-model="form.professionalId"
+            class="w-full rounded-control border border-line bg-surface px-3 py-2.5 transition-smooth focus:border-primary-strong focus:outline-none"
+          >
+            <option value="" disabled>Selecione o médico…</option>
+            <option v-for="d in patientDoctors" :key="d.doctorId" :value="d.doctorId">
+              {{ d.doctorName }}
+            </option>
+          </select>
+          <p
+            v-else
+            class="rounded-control border border-line bg-surface-muted/50 px-3 py-2 text-xs text-muted"
+          >
+            Nenhum médico vinculado a este paciente.
+            <router-link
+              :to="{ query: { tab: 'doctors' } }"
+              class="font-medium text-primary-strong hover:underline"
+            >
+              Vincule um médico
+            </router-link>
+            na aba Médicos para poder agendar.
+          </p>
+        </div>
+        <div class="mt-4">
+          <label class="mb-1.5 block text-sm font-medium text-muted" for="ap-service"
+            >Tipo de atendimento</label
+          >
+          <select
+            v-if="serviceTypes.length"
             id="ap-service"
             v-model="form.serviceTypeId"
             class="w-full rounded-control border border-line bg-surface px-3 py-2.5 transition-smooth focus:border-primary-strong focus:outline-none"
           >
-            <option value="">Sem tipo definido</option>
+            <option value="">Sem tipo — não gera cobrança</option>
             <option v-for="s in serviceTypes" :key="s.id" :value="s.id">
               {{ s.name }} — {{ formatMoney(s.price) }}
             </option>
           </select>
+          <p
+            v-else
+            class="rounded-control border border-line bg-surface-muted/50 px-3 py-2 text-xs text-muted"
+          >
+            Nenhum tipo cadastrado.
+            <router-link to="/financeiro" class="font-medium text-primary-strong hover:underline">
+              Cadastre a tabela de preços
+            </router-link>
+            para gerar a cobrança ao concluir a consulta.
+          </p>
         </div>
         <div class="mt-4">
           <button
-            class="gradient-primary hover-lift rounded-control px-5 py-2.5 text-sm font-medium text-white shadow-soft"
+            class="gradient-primary hover-lift rounded-control px-5 py-2.5 text-sm font-medium text-white shadow-soft disabled:opacity-50"
+            :disabled="!form.professionalId"
           >
             Salvar agendamento
           </button>
