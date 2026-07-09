@@ -116,8 +116,28 @@ const tabs: { key: TabKey; label: string; icon: typeof LayoutDashboard; tint: st
   { key: 'education', label: 'Conteúdo', icon: GraduationCap, tint: 'tint-butter' },
 ]
 
+// A secretaria (perfil sem acesso clínico) enxerga só a parte administrativa do paciente: cadastro,
+// vacinas, agenda, responsáveis, médicos e anexos — nunca prontuário, alergias/dose, prescrições,
+// crescimento/resumo, desenvolvimento ou conteúdo. Espelha o gate do backend (P-06/§7.4).
+const SECRETARIA_TABS: TabKey[] = [
+  'profile',
+  'vaccines',
+  'appointments',
+  'guardians',
+  'doctors',
+  'attachments',
+]
+// Quem tem papel clínico (médico) ou administra a clínica (admin) vê tudo — mesmo que também seja
+// secretaria. A restrição vale só para o perfil exclusivamente de secretaria.
+const canSeeAllTabs = computed(() => auth.isAdmin || auth.isDoctor)
+const visibleTabs = computed(() =>
+  canSeeAllTabs.value ? tabs : tabs.filter((t) => SECRETARIA_TABS.includes(t.key)),
+)
+
 function resolveTab(value: unknown): TabKey {
-  return tabs.some((t) => t.key === value) ? (value as TabKey) : 'overview'
+  const allowed = visibleTabs.value
+  const match = allowed.find((t) => t.key === value)
+  return match ? match.key : allowed[0].key
 }
 const active = ref<TabKey>(resolveTab(route.query.tab))
 
@@ -358,7 +378,7 @@ watch(() => props.id, load)
         aria-label="Seções do prontuário"
       >
         <button
-          v-for="t in tabs"
+          v-for="t in visibleTabs"
           :key="t.key"
           type="button"
           class="group flex items-center gap-2.5 rounded-control px-3 py-2.5 text-left text-sm font-medium transition-smooth"
