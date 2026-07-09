@@ -26,7 +26,8 @@ import type {
 } from '@/types/api'
 import { formatDateTime } from '@/utils/format'
 import { formatMoney } from '@/utils/format'
-import { serviceKindLabel, serviceKinds, paymentMethodLabel } from '@/utils/billing'
+import { maskCnpj, maskPhone } from '@/utils/mask'
+import { serviceKindLabel, serviceKinds, paymentMethodText } from '@/utils/billing'
 import PaymentDialog from '@/components/PaymentDialog.vue'
 import {
   Wallet,
@@ -203,23 +204,22 @@ async function loadServices() {
 }
 const showServiceForm = ref(false)
 const editingId = ref<string | null>(null)
+// O "tipo" (kind) identifica o atendimento; o nome do serviço é o próprio rótulo do tipo.
 const serviceForm = ref<{
-  name: string
   description: string
   price: number | null
   kind: ServiceTypeKind
-}>({ name: '', description: '', price: null, kind: 'CONSULTATION' })
+}>({ description: '', price: null, kind: 'CONSULTATION' })
 const savingService = ref(false)
 
 function openCreateService() {
   editingId.value = null
-  serviceForm.value = { name: '', description: '', price: null, kind: 'CONSULTATION' }
+  serviceForm.value = { description: '', price: null, kind: 'CONSULTATION' }
   showServiceForm.value = true
 }
 function openEditService(s: ServiceType) {
   editingId.value = s.id
   serviceForm.value = {
-    name: s.name,
     description: s.description ?? '',
     price: s.price,
     kind: s.kind,
@@ -227,14 +227,14 @@ function openEditService(s: ServiceType) {
   showServiceForm.value = true
 }
 async function saveService() {
-  if (!serviceForm.value.name.trim() || serviceForm.value.price == null) {
-    actionError.value = 'Informe nome e valor.'
+  if (serviceForm.value.price == null) {
+    actionError.value = 'Informe o valor.'
     return
   }
   savingService.value = true
   actionError.value = ''
   const input = {
-    name: serviceForm.value.name.trim(),
+    name: serviceKindLabel[serviceForm.value.kind],
     description: serviceForm.value.description.trim() || undefined,
     price: serviceForm.value.price,
     kind: serviceForm.value.kind,
@@ -285,6 +285,12 @@ async function loadProfile() {
   } finally {
     loadingProfile.value = false
   }
+}
+function onCnpjInput(e: Event) {
+  profileForm.value.cnpj = maskCnpj((e.target as HTMLInputElement).value)
+}
+function onPhoneInput(e: Event) {
+  profileForm.value.phone = maskPhone((e.target as HTMLInputElement).value)
 }
 async function saveProfile() {
   savingProfile.value = true
@@ -534,7 +540,7 @@ onMounted(loadSummary)
                 </td>
                 <td class="px-4 py-3">
                   <span class="badge bg-mint-soft text-primary-strong">
-                    {{ c.paymentMethod ? paymentMethodLabel[c.paymentMethod] : '—' }}
+                    {{ paymentMethodText(c.paymentMethod, c.installments) }}
                   </span>
                 </td>
                 <td class="nums-tabular whitespace-nowrap px-4 py-3 text-muted">
@@ -588,8 +594,13 @@ onMounted(loadSummary)
         </h3>
         <div class="grid gap-4 sm:grid-cols-2">
           <div>
-            <label class="field-label" for="s-name">Nome</label>
-            <input id="s-name" v-model="serviceForm.name" required class="field" />
+            <label class="field-label" for="s-kind">Tipo de atendimento</label>
+            <select id="s-kind" v-model="serviceForm.kind" class="field">
+              <option v-for="k in serviceKinds" :key="k" :value="k">
+                {{ serviceKindLabel[k] }}
+              </option>
+            </select>
+            <p class="mt-1 text-xs text-muted">Vira o nome no agendamento e no recibo.</p>
           </div>
           <div>
             <label class="field-label" for="s-price">Valor (R$)</label>
@@ -603,17 +614,14 @@ onMounted(loadSummary)
               class="field nums-tabular"
             />
           </div>
-          <div>
-            <label class="field-label" for="s-kind">Categoria</label>
-            <select id="s-kind" v-model="serviceForm.kind" class="field">
-              <option v-for="k in serviceKinds" :key="k" :value="k">
-                {{ serviceKindLabel[k] }}
-              </option>
-            </select>
-          </div>
-          <div>
+          <div class="sm:col-span-2">
             <label class="field-label" for="s-desc">Descrição (opcional)</label>
-            <input id="s-desc" v-model="serviceForm.description" class="field" />
+            <input
+              id="s-desc"
+              v-model="serviceForm.description"
+              placeholder="Ex.: puericultura, primeira consulta…"
+              class="field"
+            />
           </div>
         </div>
         <div class="mt-5 flex items-center gap-3">
@@ -658,8 +666,7 @@ onMounted(loadSummary)
           <table class="w-full text-left text-sm">
             <thead class="border-b border-line bg-surface-muted/60 text-xs text-muted">
               <tr>
-                <th class="px-4 py-2.5 font-medium">Nome</th>
-                <th class="px-4 py-2.5 font-medium">Categoria</th>
+                <th class="px-4 py-2.5 font-medium">Tipo</th>
                 <th class="px-4 py-2.5 text-right font-medium">Valor</th>
                 <th class="px-4 py-2.5 font-medium">Situação</th>
                 <th v-if="auth.isAdmin" class="px-4 py-2.5 text-right font-medium">Ações</th>
@@ -673,13 +680,10 @@ onMounted(loadSummary)
                 :class="{ 'opacity-60': !s.active }"
               >
                 <td class="px-4 py-3">
-                  <p class="font-medium text-ink">{{ s.name }}</p>
-                  <p v-if="s.description" class="text-xs text-muted">{{ s.description }}</p>
-                </td>
-                <td class="px-4 py-3">
                   <span class="badge bg-sky-soft text-primary-strong">{{
                     serviceKindLabel[s.kind]
                   }}</span>
+                  <p v-if="s.description" class="mt-1 text-xs text-muted">{{ s.description }}</p>
                 </td>
                 <td class="nums-tabular px-4 py-3 text-right font-semibold text-ink">
                   {{ formatMoney(s.price) }}
@@ -734,11 +738,27 @@ onMounted(loadSummary)
         <div class="grid gap-4 sm:grid-cols-2">
           <div>
             <label class="field-label" for="c-cnpj">CNPJ</label>
-            <input id="c-cnpj" v-model="profileForm.cnpj" class="field nums-tabular" />
+            <input
+              id="c-cnpj"
+              :value="profileForm.cnpj"
+              inputmode="numeric"
+              maxlength="18"
+              placeholder="00.000.000/0000-00"
+              class="field nums-tabular"
+              @input="onCnpjInput"
+            />
           </div>
           <div>
             <label class="field-label" for="c-phone">Telefone</label>
-            <input id="c-phone" v-model="profileForm.phone" class="field nums-tabular" />
+            <input
+              id="c-phone"
+              :value="profileForm.phone"
+              inputmode="tel"
+              maxlength="15"
+              placeholder="(00) 00000-0000"
+              class="field nums-tabular"
+              @input="onPhoneInput"
+            />
           </div>
           <div class="sm:col-span-2">
             <label class="field-label" for="c-address">Endereço</label>

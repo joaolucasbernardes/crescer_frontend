@@ -505,6 +505,7 @@ export interface Charge {
   amount: number
   status: ChargeStatus
   paymentMethod: PaymentMethod | null
+  installments: number | null
   paidAt: string | null
   payerName: string | null
   payerDocument: string | null
@@ -527,6 +528,8 @@ export interface RegisterPaymentInput {
   paidAt?: string
   payerName?: string
   payerDocument?: string
+  // Parcelas no cartão de crédito (1 = à vista, até 12x). Ignorado nas demais formas.
+  installments?: number
 }
 
 // Números do painel numa janela de tempo.
@@ -550,6 +553,7 @@ export interface Receipt {
   payerName: string | null
   payerDocument: string | null
   paymentMethod: PaymentMethod | null
+  installments: number | null
   clinicName: string
   clinicCnpj: string | null
   clinicAddress: string | null

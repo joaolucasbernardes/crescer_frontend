@@ -4,6 +4,7 @@ import { payCharge } from '@/services/billing'
 import { listGuardianLinks, listGuardians } from '@/services/guardians'
 import type { Charge, PaymentMethod } from '@/types/api'
 import { formatMoney } from '@/utils/format'
+import { maskCpf } from '@/utils/mask'
 import { paymentMethods, paymentMethodLabel } from '@/utils/billing'
 import { useScrollLock } from '@/composables/scrollLock'
 import { Receipt, X } from 'lucide-vue-next'
@@ -26,6 +27,15 @@ const payerDocument = ref('')
 const submitting = ref(false)
 const error = ref('')
 
+// Cartão de crédito: à vista ou parcelado em até 12x.
+const creditMode = ref<'cash' | 'installments'>('cash')
+const installments = ref(2)
+const installmentOptions = Array.from({ length: 11 }, (_, i) => i + 2) // 2..12
+
+function onDocumentInput(e: Event) {
+  payerDocument.value = maskCpf((e.target as HTMLInputElement).value)
+}
+
 // Pré-preenche o pagador com o responsável legal do paciente (editável).
 async function prefillPayer() {
   try {
@@ -34,7 +44,7 @@ async function prefillPayer() {
     payerName.value = links[0].guardianName
     const guardians = await listGuardians(0, 200)
     const match = guardians.content.find((g) => g.id === links[0].guardianId)
-    if (match?.cpf) payerDocument.value = match.cpf
+    if (match?.cpf) payerDocument.value = maskCpf(match.cpf)
   } catch {
     // Sem responsável cadastrado o pagamento segue: a equipe digita o pagador.
   }
@@ -49,6 +59,12 @@ async function submit() {
       paidAt: new Date(paidAt.value).toISOString(),
       payerName: payerName.value.trim() || undefined,
       payerDocument: payerDocument.value.trim() || undefined,
+      installments:
+        method.value === 'CREDIT_CARD'
+          ? creditMode.value === 'installments'
+            ? installments.value
+            : 1
+          : undefined,
     })
     emit('paid', updated)
   } catch (e) {
@@ -99,6 +115,47 @@ onMounted(prefillPayer)
           </select>
         </div>
 
+        <!-- Cartão de crédito: à vista ou parcelado -->
+        <div v-if="method === 'CREDIT_CARD'" class="space-y-3">
+          <div>
+            <span class="field-label">Cobrança</span>
+            <div class="flex gap-1 rounded-control bg-surface-muted p-1">
+              <button
+                type="button"
+                class="flex-1 rounded-[0.6rem] px-2 py-2 text-sm font-medium transition-smooth"
+                :class="
+                  creditMode === 'cash'
+                    ? 'bg-surface text-primary-strong shadow-soft'
+                    : 'text-muted'
+                "
+                @click="creditMode = 'cash'"
+              >
+                À vista
+              </button>
+              <button
+                type="button"
+                class="flex-1 rounded-[0.6rem] px-2 py-2 text-sm font-medium transition-smooth"
+                :class="
+                  creditMode === 'installments'
+                    ? 'bg-surface text-primary-strong shadow-soft'
+                    : 'text-muted'
+                "
+                @click="creditMode = 'installments'"
+              >
+                Parcelado
+              </button>
+            </div>
+          </div>
+          <div v-if="creditMode === 'installments'">
+            <label class="field-label" for="pay-installments">Parcelas</label>
+            <select id="pay-installments" v-model.number="installments" class="field nums-tabular">
+              <option v-for="n in installmentOptions" :key="n" :value="n">
+                {{ n }}x de {{ formatMoney(charge.amount / n) }}
+              </option>
+            </select>
+          </div>
+        </div>
+
         <div>
           <label class="field-label" for="pay-when">Data do pagamento</label>
           <input id="pay-when" v-model="paidAt" type="datetime-local" class="field nums-tabular" />
@@ -118,9 +175,12 @@ onMounted(prefillPayer)
             <label class="field-label" for="pay-doc">CPF do pagador</label>
             <input
               id="pay-doc"
-              v-model="payerDocument"
-              placeholder="Somente números"
+              :value="payerDocument"
+              inputmode="numeric"
+              maxlength="14"
+              placeholder="000.000.000-00"
               class="field nums-tabular"
+              @input="onDocumentInput"
             />
           </div>
         </div>

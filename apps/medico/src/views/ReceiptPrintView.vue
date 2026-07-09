@@ -33,7 +33,7 @@ onMounted(load)
 </script>
 
 <template>
-  <div class="min-h-svh bg-app px-4 py-8">
+  <div class="receipt-page min-h-svh px-4 py-8">
     <!-- Barra de ações — não sai na impressão -->
     <div class="no-print mx-auto mb-6 flex max-w-2xl items-center justify-between gap-3">
       <button class="btn-ghost" @click="router.push('/financeiro')">
@@ -63,6 +63,29 @@ onMounted(load)
 </template>
 
 <style scoped>
+/*
+ * O recibo é um documento (papel): sempre em modo claro, independente do tema do sistema. Fixamos a
+ * paleta clara na página inteira, então as utilities (text-ink, bg-surface, border-line…) resolvem
+ * para as cores claras mesmo sob .dark. Mesma lógica vale para a futura versão por e-mail.
+ */
+.receipt-page {
+  color-scheme: light;
+  background-color: #f7f9fc;
+  --color-app: #f7f9fc;
+  --color-surface: #ffffff;
+  --color-surface-muted: #f4f7fb;
+  --color-ink: #28303a;
+  --color-ink-soft: #3e4a57;
+  --color-muted: #6b7686;
+  --color-line: #e6ecf3;
+  --color-line-strong: #d4dde8;
+  --color-primary: #8fb4e3;
+  --color-primary-strong: #34618e;
+  --color-sky-soft: #eaf2fd;
+  --color-danger: #e08b84;
+  --color-danger-soft: #fbe6e3;
+}
+
 @media print {
   .no-print {
     display: none !important;

@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import type { Receipt } from '@/types/api'
 import { formatMoney } from '@/utils/format'
-import { paymentMethodLabel } from '@/utils/billing'
+import { paymentMethodText } from '@/utils/billing'
 import { valorPorExtenso } from '@/utils/extenso'
 
 const props = defineProps<{ receipt: Receipt }>()
@@ -86,7 +86,7 @@ const payer = computed(() => props.receipt.payerName || props.receipt.patientNam
       <template v-if="receipt.patientName && receipt.patientName !== payer">
         (atendimento de {{ receipt.patientName }})</template
       ><template v-if="receipt.paymentMethod"
-        >, pago via {{ paymentMethodLabel[receipt.paymentMethod] }}</template
+        >, pago via {{ paymentMethodText(receipt.paymentMethod, receipt.installments) }}</template
       >.
     </p>
 
@@ -105,3 +105,22 @@ const payer = computed(() => props.receipt.payerName || props.receipt.patientNam
     </footer>
   </article>
 </template>
+
+<style scoped>
+/*
+ * Recibo = documento em modo claro, sempre. Fixa a paleta clara no próprio cartão para o caso de
+ * ser embutido em contexto escuro (ou reaproveitado no e-mail): as utilities resolvem para claro.
+ */
+.receipt {
+  color-scheme: light;
+  --color-surface: #ffffff;
+  --color-ink: #28303a;
+  --color-ink-soft: #3e4a57;
+  --color-muted: #6b7686;
+  --color-line: #e6ecf3;
+  --color-line-strong: #d4dde8;
+  --color-primary: #8fb4e3;
+  --color-primary-strong: #34618e;
+  --color-danger: #e08b84;
+}
+</style>
