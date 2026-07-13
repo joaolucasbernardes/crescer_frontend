@@ -7,6 +7,7 @@ import ConsultationsPanel from '@/components/ConsultationsPanel.vue'
 import DoseCalculator from '@/components/DoseCalculator.vue'
 import EducationPanel from '@/components/EducationPanel.vue'
 import GuardianPanel from '@/components/GuardianPanel.vue'
+import HomeDiaryPanel from '@/components/HomeDiaryPanel.vue'
 import MessagePanel from '@/components/MessagePanel.vue'
 import MilestonePanel from '@/components/MilestonePanel.vue'
 import PatientDoctorPanel from '@/components/PatientDoctorPanel.vue'
@@ -28,6 +29,7 @@ import {
   LayoutDashboard,
   IdCard,
   FileText,
+  NotebookPen,
   ShieldAlert,
   Pill,
   Brain,
@@ -91,6 +93,7 @@ type TabKey =
   | 'overview'
   | 'profile'
   | 'records'
+  | 'diary'
   | 'safety'
   | 'prescriptions'
   | 'development'
@@ -105,6 +108,7 @@ const tabs: { key: TabKey; label: string; icon: typeof LayoutDashboard; tint: st
   { key: 'overview', label: 'Resumo', icon: LayoutDashboard, tint: 'tint-blue' },
   { key: 'profile', label: 'Cadastro', icon: IdCard, tint: 'tint-blue' },
   { key: 'records', label: 'Prontuário', icon: FileText, tint: 'tint-blue' },
+  { key: 'diary', label: 'Diário de casa', icon: NotebookPen, tint: 'tint-mint' },
   { key: 'safety', label: 'Alergias e dose', icon: ShieldAlert, tint: 'tint-rose' },
   { key: 'prescriptions', label: 'Prescrições', icon: Pill, tint: 'tint-mint' },
   { key: 'development', label: 'Desenvolvimento', icon: Brain, tint: 'tint-lavender' },
@@ -413,6 +417,7 @@ watch(() => props.id, load)
           @updated="onPatientUpdated"
         />
         <ConsultationsPanel v-else-if="active === 'records'" :patient-id="patient.id" />
+        <HomeDiaryPanel v-else-if="active === 'diary'" :patient-id="patient.id" />
         <div v-else-if="active === 'safety'" class="space-y-8">
           <AllergyPanel :patient-id="patient.id" @changed="loadAllergies" />
           <!-- Cálculo de dose é ato médico (RN-03): só o perfil MEDICO calcula. -->

@@ -606,3 +606,35 @@ export interface AuditEntry {
   statusCode: number | null
   ip: string | null
 }
+
+// --- Fase E: a família registra em casa (RN-15) ---
+
+// WEIGHT/FEVER/SLEEP carregam valor numérico (kg, °C, horas); os demais são relato em texto.
+export type DailyRecordType =
+  | 'WEIGHT'
+  | 'FEVER'
+  | 'SYMPTOM'
+  | 'SLEEP'
+  | 'FEEDING'
+  | 'DIAPER'
+  | 'NOTE'
+
+// Registro do diário de casa. Sempre atribuído ao responsável; o médico apenas revisa.
+export interface DailyRecord {
+  id: string
+  type: DailyRecordType
+  value: number | null
+  note: string | null
+  recordedAt: string
+  guardianName: string
+  reviewedAt: string | null
+  reviewedByName: string | null
+  createdAt: string
+}
+
+export interface CreateDailyRecordInput {
+  type: DailyRecordType
+  value?: number
+  note?: string
+  recordedAt: string
+}

@@ -8,6 +8,7 @@ import {
   fetchAttachments,
 } from '@/services/attachments'
 import { formatDate } from '@/utils/format'
+import HomeDiary from '@/components/HomeDiary.vue'
 import {
   BookOpen,
   Sparkles,
@@ -116,6 +117,9 @@ onMounted(() => {
 
 <template>
   <div class="animate-fade-in space-y-8">
+    <!-- Diário de casa (RN-15): a ação da família vem primeiro — o resto da home é leitura -->
+    <HomeDiary :child-id="childId" :first-name="firstName" />
+
     <!-- Conteúdo educativo: a home da criança, adequado à idade atual -->
     <section>
       <header class="mb-3 flex items-center gap-2.5">
