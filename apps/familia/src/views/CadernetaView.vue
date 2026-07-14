@@ -22,7 +22,7 @@ import {
   fetchVaccineStatus,
 } from '@/services/caderneta'
 import { fetchUnreadMessages } from '@/services/messages'
-import { fetchAppointments } from '@/services/appointments'
+import { confirmAppointment, fetchAppointments, requestReschedule } from '@/services/appointments'
 import type { GuardianChild } from '@/types/guardian'
 import {
   ageLabel,
@@ -36,14 +36,18 @@ import {
 import GrowthChart from '@/components/GrowthChart.vue'
 import MessageThread from '@/components/MessageThread.vue'
 import ChildHome from '@/components/ChildHome.vue'
+import TriageForm from '@/components/TriageForm.vue'
 // Carrega o vídeo (livekit-client, pesado) só quando o responsável entra numa teleconsulta.
 const WaitingRoom = defineAsyncComponent(() => import('@/components/WaitingRoom.vue'))
 import {
   ArrowLeft,
+  CalendarClock,
   Check,
+  ClipboardList,
   Home,
   Syringe,
   TrendingUp,
+  Send,
   Sparkles,
   MessageCircle,
   MessageSquare,
@@ -258,6 +262,56 @@ function closeRoom() {
   fetchAppointments(props.id)
     .then((a) => (appointments.value = a))
     .catch(() => {})
+}
+
+// --- Confirmação e pedido de remarcação (o consultório é quem remarca de fato) ---
+
+const confirmingId = ref<string | null>(null)
+const rescheduleFor = ref<string | null>(null)
+const rescheduleNote = ref('')
+const rescheduleSending = ref(false)
+const rescheduleSentFor = ref<string | null>(null)
+const apptActionError = ref('')
+
+async function doConfirm(a: Appointment) {
+  apptActionError.value = ''
+  confirmingId.value = a.id
+  try {
+    const updated = await confirmAppointment(props.id, a.id)
+    const i = appointments.value.findIndex((x) => x.id === a.id)
+    if (i >= 0) appointments.value[i] = updated
+  } catch {
+    apptActionError.value = 'Não foi possível confirmar agora. Tente de novo em instantes.'
+  } finally {
+    confirmingId.value = null
+  }
+}
+
+function toggleReschedule(a: Appointment) {
+  rescheduleFor.value = rescheduleFor.value === a.id ? null : a.id
+  rescheduleNote.value = ''
+}
+
+async function sendReschedule(a: Appointment) {
+  apptActionError.value = ''
+  rescheduleSending.value = true
+  try {
+    await requestReschedule(props.id, a.id, rescheduleNote.value.trim())
+    rescheduleSentFor.value = a.id
+    rescheduleFor.value = null
+  } catch {
+    apptActionError.value = 'Não foi possível enviar o pedido. Tente de novo em instantes.'
+  } finally {
+    rescheduleSending.value = false
+  }
+}
+
+// --- Preparo da consulta (triagem pré-consulta, RN-15) ---
+
+const triageFor = ref<string | null>(null)
+
+function toggleTriage(a: Appointment) {
+  triageFor.value = triageFor.value === a.id ? null : a.id
 }
 
 function messageFrom(e: unknown): string {
@@ -563,6 +617,13 @@ onMounted(load)
 
         <!-- Consultas -->
         <section v-else-if="tab === 'consultas'" class="animate-fade-in">
+          <p
+            v-if="apptActionError"
+            class="mb-3 rounded-control border border-danger/30 bg-danger-soft px-3.5 py-2.5 text-sm text-ink"
+            role="alert"
+          >
+            {{ apptActionError }}
+          </p>
           <template v-if="upcomingAppointments.length">
             <h3 class="text-xs font-semibold uppercase tracking-wide text-muted">Próximas</h3>
             <ul class="mt-2 space-y-3">
@@ -621,6 +682,75 @@ onMounted(load)
                       : 'Entrar na sala de espera'
                   }}
                 </button>
+
+                <!-- Confirmar presença / pedir remarcação -->
+                <div class="mt-3 flex flex-wrap gap-2">
+                  <button
+                    v-if="a.status === 'SCHEDULED'"
+                    class="btn-primary min-h-11 flex-1"
+                    type="button"
+                    :disabled="confirmingId === a.id"
+                    @click="doConfirm(a)"
+                  >
+                    <Check class="h-4 w-4" />
+                    {{ confirmingId === a.id ? 'Confirmando…' : 'Confirmar presença' }}
+                  </button>
+                  <button
+                    v-if="rescheduleSentFor !== a.id"
+                    class="btn-ghost min-h-11 flex-1"
+                    type="button"
+                    @click="toggleReschedule(a)"
+                  >
+                    <CalendarClock class="h-4 w-4" />
+                    Pedir remarcação
+                  </button>
+                </div>
+
+                <!-- Preparar a consulta (triagem pré-consulta) -->
+                <button
+                  class="btn-ghost mt-2 min-h-11 w-full"
+                  type="button"
+                  :aria-expanded="triageFor === a.id"
+                  @click="toggleTriage(a)"
+                >
+                  <ClipboardList class="h-4 w-4" />
+                  {{ triageFor === a.id ? 'Fechar o preparo' : 'Preparar a consulta' }}
+                </button>
+                <TriageForm v-if="triageFor === a.id" :child-id="props.id" :appointment-id="a.id" />
+
+                <!-- Pedido enviado -->
+                <p
+                  v-if="rescheduleSentFor === a.id"
+                  class="mt-2 rounded-control px-3.5 py-2.5 text-xs leading-relaxed text-ink-soft tint-mint"
+                >
+                  Pedido de remarcação enviado. O consultório combina o novo horário com você pelos
+                  <strong>Recados</strong>.
+                </p>
+
+                <!-- Formulário do pedido -->
+                <form
+                  v-else-if="rescheduleFor === a.id"
+                  class="mt-2 space-y-2"
+                  @submit.prevent="sendReschedule(a)"
+                >
+                  <label class="sr-only" :for="`reschedule-${a.id}`">Motivo da remarcação</label>
+                  <textarea
+                    :id="`reschedule-${a.id}`"
+                    v-model="rescheduleNote"
+                    rows="2"
+                    maxlength="300"
+                    placeholder="Conte o motivo, se quiser (opcional)"
+                    class="field min-h-16 w-full resize-none text-sm"
+                  />
+                  <button
+                    class="btn-primary min-h-11 w-full"
+                    type="submit"
+                    :disabled="rescheduleSending"
+                  >
+                    <Send class="h-4 w-4" />
+                    {{ rescheduleSending ? 'Enviando…' : 'Enviar pedido de remarcação' }}
+                  </button>
+                </form>
               </li>
             </ul>
           </template>

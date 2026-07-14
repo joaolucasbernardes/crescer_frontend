@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import {
   cancelAppointment,
   completeAppointment,
@@ -8,17 +8,21 @@ import {
   scheduleAppointment,
 } from '@/services/appointments'
 import { listServiceTypes } from '@/services/billing'
+import { fetchTriage } from '@/services/diary'
 import { listPatientDoctors } from '@/services/doctors'
+import { useAuthStore } from '@/stores/auth'
 import type {
   Appointment,
   AppointmentModality,
   AppointmentStatus,
   PatientDoctor,
   ServiceType,
+  Triage,
 } from '@/types/api'
 import { formatDateTime, formatMoney } from '@/utils/format'
 import {
   CalendarDays,
+  ClipboardList,
   Plus,
   Clock,
   CheckCircle,
@@ -135,6 +139,31 @@ async function act(action: 'confirm' | 'cancel' | 'complete', id: string) {
     await load()
   } catch {
     error.value = 'Não foi possível atualizar o agendamento.'
+  }
+}
+
+// --- Preparo da família (triagem pré-consulta, RN-15) — conteúdo clínico: só médico/admin. ---
+const auth = useAuthStore()
+const canSeeTriage = computed(() => auth.isAdmin || auth.isDoctor)
+const triageOpenFor = ref<string | null>(null)
+// undefined = ainda não buscado; null = a família não preencheu.
+const triageById = ref<Record<string, Triage | null>>({})
+const triageLoadingFor = ref<string | null>(null)
+
+async function toggleTriage(a: Appointment) {
+  if (triageOpenFor.value === a.id) {
+    triageOpenFor.value = null
+    return
+  }
+  triageOpenFor.value = a.id
+  if (triageById.value[a.id] !== undefined) return
+  triageLoadingFor.value = a.id
+  try {
+    triageById.value[a.id] = await fetchTriage(props.patientId, a.id)
+  } catch {
+    triageOpenFor.value = null
+  } finally {
+    triageLoadingFor.value = null
   }
 }
 
@@ -378,6 +407,55 @@ onMounted(() => {
               Cancelar
             </button>
           </template>
+          <button
+            v-if="canSeeTriage"
+            class="flex items-center gap-1 rounded-control border border-line px-2.5 py-1.5 text-xs font-medium text-primary-strong transition-smooth hover:bg-primary/5"
+            :aria-expanded="triageOpenFor === a.id"
+            @click="toggleTriage(a)"
+          >
+            <ClipboardList :size="12" />
+            Preparo da família
+          </button>
+        </div>
+
+        <!-- Preparo enviado pela família antes da consulta (RN-15) -->
+        <div
+          v-if="triageOpenFor === a.id"
+          class="w-full rounded-card border border-line bg-surface-muted/50 p-4 animate-slide-down"
+        >
+          <p v-if="triageLoadingFor === a.id" class="text-sm text-muted">Carregando preparo…</p>
+          <p v-else-if="triageById[a.id] === null" class="text-sm text-muted">
+            A família ainda não preencheu o preparo desta consulta.
+          </p>
+          <dl v-else-if="triageById[a.id]" class="space-y-2 text-sm">
+            <div>
+              <dt class="text-xs font-medium text-muted">Motivo</dt>
+              <dd class="text-ink">{{ triageById[a.id]?.mainComplaint }}</dd>
+            </div>
+            <div v-if="triageById[a.id]?.symptoms">
+              <dt class="text-xs font-medium text-muted">O que a família observou</dt>
+              <dd class="whitespace-pre-wrap text-ink">{{ triageById[a.id]?.symptoms }}</dd>
+            </div>
+            <div v-if="triageById[a.id]?.startedDaysAgo != null">
+              <dt class="text-xs font-medium text-muted">Início</dt>
+              <dd class="nums-tabular text-ink">
+                há {{ triageById[a.id]?.startedDaysAgo }}
+                {{ triageById[a.id]?.startedDaysAgo === 1 ? 'dia' : 'dias' }}
+              </dd>
+            </div>
+            <div v-if="triageById[a.id]?.medications">
+              <dt class="text-xs font-medium text-muted">Remédios dados</dt>
+              <dd class="text-ink">{{ triageById[a.id]?.medications }}</dd>
+            </div>
+            <div v-if="triageById[a.id]?.questions">
+              <dt class="text-xs font-medium text-muted">Perguntas da família</dt>
+              <dd class="whitespace-pre-wrap text-ink">{{ triageById[a.id]?.questions }}</dd>
+            </div>
+            <p class="pt-1 text-xs text-muted">
+              Informado por {{ triageById[a.id]?.guardianName }} — RN-15: relato da família, não
+              validado pelo médico.
+            </p>
+          </dl>
         </div>
       </li>
     </ul>

@@ -638,3 +638,24 @@ export interface CreateDailyRecordInput {
   note?: string
   recordedAt: string
 }
+
+// Triagem pré-consulta: motivo + questionário curto que pré-preenche a consulta.
+export interface Triage {
+  id: string
+  appointmentId: string
+  mainComplaint: string
+  symptoms: string | null
+  startedDaysAgo: number | null
+  medications: string | null
+  questions: string | null
+  guardianName: string
+  updatedAt: string
+}
+
+export interface SaveTriageInput {
+  mainComplaint: string
+  symptoms?: string
+  startedDaysAgo?: number
+  medications?: string
+  questions?: string
+}
