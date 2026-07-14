@@ -222,7 +222,15 @@ const highlights = [
             />
           </div>
           <div>
-            <label class="field-label" for="password">Senha</label>
+            <div class="flex items-baseline justify-between">
+              <label class="field-label" for="password">Senha</label>
+              <router-link
+                to="/esqueci-senha"
+                class="text-xs font-medium text-primary-strong transition-smooth hover:underline"
+              >
+                Esqueci minha senha
+              </router-link>
+            </div>
             <input
               id="password"
               v-model="password"

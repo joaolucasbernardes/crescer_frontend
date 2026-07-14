@@ -35,6 +35,11 @@ export async function resetUserMfa(id: string): Promise<AdminUser> {
   return data
 }
 
+// O admin não define a senha de ninguém: o backend envia ao usuário um link de redefinição.
+export async function requestUserPasswordReset(id: string): Promise<void> {
+  await api.post(`/admin/users/${id}/password-reset`)
+}
+
 // --- Pacientes arquivados ---
 
 export async function listArchivedPatients(page = 0, size = 50): Promise<PagedResponse<Patient>> {

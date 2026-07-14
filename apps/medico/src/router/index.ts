@@ -12,6 +12,24 @@ const router = createRouter({
       meta: { public: true },
     },
     {
+      path: '/esqueci-senha',
+      name: 'esqueci-senha',
+      component: () => import('@/views/ForgotPasswordView.vue'),
+      meta: { public: true },
+    },
+    {
+      // Página que recebe o token do e-mail de redefinição (?token=...).
+      path: '/redefinir-senha',
+      name: 'redefinir-senha',
+      component: () => import('@/views/ResetPasswordView.vue'),
+      meta: { public: true },
+    },
+    {
+      path: '/conta',
+      name: 'conta',
+      component: () => import('@/views/AccountView.vue'),
+    },
+    {
       path: '/patients',
       name: 'patients',
       component: () => import('@/views/PatientsView.vue'),

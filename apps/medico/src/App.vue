@@ -194,9 +194,12 @@ function closeMobileSidebar() {
 
         <!-- Rodapé da sidebar: usuário + logout -->
         <div class="border-t border-line p-3">
-          <div
+          <router-link
             v-if="auth.user"
-            class="mb-2 flex items-center gap-3 rounded-control bg-surface/70 px-3 py-2.5"
+            to="/conta"
+            class="mb-2 flex items-center gap-3 rounded-control bg-surface/70 px-3 py-2.5 transition-smooth hover:bg-surface"
+            title="Minha conta — alterar senha"
+            @click="closeMobileSidebar"
           >
             <div
               class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-sky to-secondary text-xs font-semibold text-primary-strong"
@@ -207,7 +210,7 @@ function closeMobileSidebar() {
               <p class="truncate text-sm font-medium text-ink">{{ auth.user.name }}</p>
               <p class="truncate text-xs text-muted">{{ auth.user.email }}</p>
             </div>
-          </div>
+          </router-link>
           <button
             class="mb-1 flex w-full items-center justify-between gap-3 rounded-control px-3 py-2.5 text-sm font-medium text-muted transition-smooth hover:bg-surface/70 hover:text-ink"
             type="button"

@@ -6,6 +6,7 @@ import {
   listArchivedPatients,
   listAudit,
   listUsers,
+  requestUserPasswordReset,
   resetUserMfa,
   setUserActive,
   setUserRoles,
@@ -19,9 +20,11 @@ import {
   ScrollText,
   UserPlus,
   KeyRound,
+  MailCheck,
   Power,
   PowerOff,
   RotateCcw,
+  Send,
   SlidersHorizontal,
   ShieldCheck,
   Check,
@@ -135,6 +138,23 @@ async function doResetMfa(user: AdminUser) {
     replaceUser(updated)
   } catch (e) {
     actionError.value = messageFrom(e, 'Não foi possível reiniciar o 2FA.')
+  }
+}
+
+// Reset de senha pelo admin: o backend envia o link ao e-mail do usuário (o admin nunca vê nem
+// define a senha). O aviso "link enviado" fica visível por alguns segundos no cartão.
+const resetSentFor = ref<string | null>(null)
+
+async function doSendPasswordReset(user: AdminUser) {
+  actionError.value = ''
+  try {
+    await requestUserPasswordReset(user.id)
+    resetSentFor.value = user.id
+    setTimeout(() => {
+      if (resetSentFor.value === user.id) resetSentFor.value = null
+    }, 6000)
+  } catch (e) {
+    actionError.value = messageFrom(e, 'Não foi possível enviar o link de redefinição.')
   }
 }
 
@@ -438,6 +458,17 @@ onMounted(loadUsers)
               <button class="btn-ghost" @click="doResetMfa(u)">
                 <KeyRound :size="14" />
                 Reiniciar 2FA
+              </button>
+              <span
+                v-if="resetSentFor === u.id"
+                class="badge bg-mint-soft text-primary-strong animate-fade-in"
+              >
+                <MailCheck :size="12" />
+                Link enviado por e-mail
+              </span>
+              <button v-else class="btn-ghost" @click="doSendPasswordReset(u)">
+                <Send :size="14" />
+                Redefinir senha
               </button>
               <button
                 class="btn-ghost"
