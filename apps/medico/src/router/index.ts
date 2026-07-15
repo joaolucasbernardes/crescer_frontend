@@ -41,6 +41,20 @@ const router = createRouter({
       props: true,
     },
     {
+      // Resumo do paciente (curvas + vacinas) em página de impressão limpa.
+      path: '/patients/:id/resumo/imprimir',
+      name: 'resumo-print',
+      component: () => import('@/views/PatientSummaryPrintView.vue'),
+      props: true,
+    },
+    {
+      // Prescrição em página de impressão limpa (sem a navegação do painel).
+      path: '/patients/:patientId/prescricoes/:id/imprimir',
+      name: 'prescricao-print',
+      component: () => import('@/views/PrescriptionPrintView.vue'),
+      props: true,
+    },
+    {
       path: '/agenda',
       name: 'agenda',
       component: () => import('@/views/AgendaView.vue'),

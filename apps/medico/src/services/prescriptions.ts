@@ -20,6 +20,11 @@ export async function listPrescriptions(patientId: string): Promise<Prescription
   return data
 }
 
+export async function getPrescription(patientId: string, id: string): Promise<Prescription> {
+  const { data } = await api.get<Prescription>(`/patients/${patientId}/prescriptions/${id}`)
+  return data
+}
+
 export async function createPrescription(
   patientId: string,
   input: CreatePrescriptionInput,

@@ -7,9 +7,10 @@ import {
   type CreatePrescriptionItemInput,
 } from '@/services/prescriptions'
 import { useAuthStore } from '@/stores/auth'
-import type { MedicationRoute, Prescription } from '@/types/api'
+import type { Prescription } from '@/types/api'
 import { formatDateTime } from '@/utils/format'
-import { Pill, Plus, Trash2, ClipboardList } from 'lucide-vue-next'
+import { medicationRouteLabel as routeLabel } from '@/utils/medication'
+import { Pill, Plus, Printer, Trash2, ClipboardList } from 'lucide-vue-next'
 
 const props = defineProps<{ patientId: string }>()
 const auth = useAuthStore()
@@ -20,18 +21,6 @@ const error = ref('')
 const showForm = ref(false)
 const saving = ref(false)
 const confirmDeleteId = ref<string | null>(null)
-
-const routeLabel: Record<MedicationRoute, string> = {
-  ORAL: 'Oral',
-  TOPICAL: 'Tópica',
-  INHALATION: 'Inalatória',
-  INTRAVENOUS: 'Intravenosa',
-  INTRAMUSCULAR: 'Intramuscular',
-  SUBCUTANEOUS: 'Subcutânea',
-  RECTAL: 'Retal',
-  OPHTHALMIC: 'Oftálmica',
-  OTHER: 'Outra',
-}
 
 function emptyItem(): CreatePrescriptionItemInput {
   return { medicationName: '', dosage: '', route: 'ORAL', frequency: '', durationDays: null }
@@ -265,35 +254,46 @@ onMounted(load)
         <div class="mb-3 flex items-center justify-between gap-2">
           <p class="nums-tabular text-xs font-medium text-muted">
             {{ formatDateTime(p.createdAt) }}
+            <span v-if="p.prescribedByName" class="font-normal"> · {{ p.prescribedByName }}</span>
           </p>
-          <!-- Excluir prescrição: poder exclusivo do admin (RN-18). -->
-          <div v-if="auth.isAdmin" class="flex items-center gap-1">
-            <template v-if="confirmDeleteId === p.id">
-              <span class="text-xs text-muted">Excluir prescrição?</span>
-              <button
-                type="button"
-                class="rounded-control px-2.5 py-1 text-xs font-medium text-danger transition-smooth hover:bg-danger-soft"
-                @click="remove(p.id)"
-              >
-                Confirmar
-              </button>
-              <button
-                type="button"
-                class="rounded-control px-2.5 py-1 text-xs text-muted transition-smooth hover:bg-line/60"
-                @click="confirmDeleteId = null"
-              >
-                Cancelar
-              </button>
-            </template>
-            <button
-              v-else
-              type="button"
-              class="flex items-center gap-1 rounded-control px-2.5 py-1 text-xs text-muted transition-smooth hover:bg-danger-soft hover:text-danger"
-              @click="confirmDeleteId = p.id"
+          <div class="flex items-center gap-1">
+            <!-- Página limpa de impressão (imprimir / salvar PDF) -->
+            <router-link
+              :to="`/patients/${patientId}/prescricoes/${p.id}/imprimir`"
+              class="flex items-center gap-1 rounded-control px-2.5 py-1 text-xs text-muted transition-smooth hover:bg-line/60 hover:text-primary-strong"
             >
-              <Trash2 :size="12" />
-              Excluir
-            </button>
+              <Printer :size="12" />
+              Imprimir
+            </router-link>
+            <!-- Excluir prescrição: poder exclusivo do admin (RN-18). -->
+            <div v-if="auth.isAdmin" class="flex items-center gap-1">
+              <template v-if="confirmDeleteId === p.id">
+                <span class="text-xs text-muted">Excluir prescrição?</span>
+                <button
+                  type="button"
+                  class="rounded-control px-2.5 py-1 text-xs font-medium text-danger transition-smooth hover:bg-danger-soft"
+                  @click="remove(p.id)"
+                >
+                  Confirmar
+                </button>
+                <button
+                  type="button"
+                  class="rounded-control px-2.5 py-1 text-xs text-muted transition-smooth hover:bg-line/60"
+                  @click="confirmDeleteId = null"
+                >
+                  Cancelar
+                </button>
+              </template>
+              <button
+                v-else
+                type="button"
+                class="flex items-center gap-1 rounded-control px-2.5 py-1 text-xs text-muted transition-smooth hover:bg-danger-soft hover:text-danger"
+                @click="confirmDeleteId = p.id"
+              >
+                <Trash2 :size="12" />
+                Excluir
+              </button>
+            </div>
           </div>
         </div>
         <ul class="space-y-2">

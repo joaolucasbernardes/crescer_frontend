@@ -113,6 +113,7 @@ export interface PrescriptionItem {
 export interface Prescription {
   id: string
   prescribedById: string
+  prescribedByName: string | null
   notes: string | null
   createdAt: string
   items: PrescriptionItem[]

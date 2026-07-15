@@ -41,6 +41,7 @@ import {
   Paperclip,
   GraduationCap,
   Download,
+  Printer,
   Archive,
   AlertTriangle,
   Lock,
@@ -285,6 +286,16 @@ watch(() => props.id, load)
             </div>
           </div>
           <div class="flex shrink-0 flex-wrap items-center gap-2">
+            <!-- Resumo (curvas + vacinas) em página limpa: imprimir ou salvar PDF. Conteúdo
+                 clínico — a secretaria não vê (mesmo gate das abas clínicas). -->
+            <router-link
+              v-if="canSeeAllTabs"
+              :to="`/patients/${props.id}/resumo/imprimir`"
+              class="btn-ghost bg-white/70 dark:bg-white/10"
+            >
+              <Printer :size="14" />
+              Imprimir resumo
+            </router-link>
             <button
               v-if="auth.isDoctor"
               :disabled="exporting"

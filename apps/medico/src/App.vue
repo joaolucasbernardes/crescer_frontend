@@ -12,8 +12,12 @@ const route = useRoute()
 const { dark, toggle } = useTheme()
 
 // A teleconsulta abre em aba própria e o recibo em página de impressão limpa: ambos sem a sidebar.
+const PRINT_ROUTES = ['recibo-print', 'prescricao-print', 'resumo-print']
 const showChrome = computed(
-  () => route.name !== 'login' && route.name !== 'teleconsulta' && route.name !== 'recibo-print',
+  () =>
+    route.name !== 'login' &&
+    route.name !== 'teleconsulta' &&
+    !PRINT_ROUTES.includes(String(route.name)),
 )
 const mobileSidebarOpen = ref(false)
 
