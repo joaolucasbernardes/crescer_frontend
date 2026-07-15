@@ -8,6 +8,7 @@ import { fetchChildren } from '@/services/caderneta'
 import type { GuardianChild } from '@/types/guardian'
 import { ageLabel, initialOf } from '@/utils/format'
 import { useTheme } from '@/composables/theme'
+import PushSettings from '@/components/PushSettings.vue'
 import { ChevronRight, LogOut, Moon, Sun, Users } from 'lucide-vue-next'
 
 const auth = useAuthStore()
@@ -94,6 +95,9 @@ onMounted(load)
         </button>
       </div>
     </header>
+
+    <!-- Lembretes por push deste aparelho (some quando o servidor não oferece push) -->
+    <PushSettings />
 
     <h2 class="mt-8 text-sm font-semibold tracking-wide text-muted uppercase">Seus filhos</h2>
 

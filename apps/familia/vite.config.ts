@@ -10,8 +10,15 @@ export default defineConfig({
     vue(),
     tailwindcss(),
     VitePWA({
+      // SW próprio (src/sw.ts): os lembretes por Web Push exigem listeners de push/clique que o
+      // generateSW não cobre; o precache do shell continua com o Workbox (injectManifest).
+      strategies: 'injectManifest',
+      srcDir: 'src',
+      filename: 'sw.ts',
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
+      // Em dev o SW roda como módulo (sem precache) — permite testar o push sem build.
+      devOptions: { enabled: true, type: 'module' },
       manifest: {
         name: 'Crescer — Caderneta da família',
         short_name: 'Crescer',

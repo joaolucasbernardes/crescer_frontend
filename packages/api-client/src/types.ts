@@ -659,3 +659,17 @@ export interface SaveTriageInput {
   medications?: string
   questions?: string
 }
+
+// --- Web Push do app da família (lembretes no celular) ---
+
+// Chave pública VAPID do servidor (applicationServerKey do PushManager.subscribe).
+export interface PushPublicKey {
+  publicKey: string
+}
+
+// Inscrição gerada pelo navegador: endpoint do serviço de push + chaves de cifra (RFC 8291).
+export interface CreatePushSubscriptionInput {
+  endpoint: string
+  p256dh: string
+  auth: string
+}
