@@ -1,5 +1,4 @@
-import { expect, test } from '@playwright/test'
-import { PATIENT_ID, json, loginAs, mockPatientBase } from './support'
+import { PATIENT_ID, expect, json, loginAs, mockPatientBase, test } from './support'
 
 // Fluxo crítico: registrar uma consulta no prontuário (aba Prontuário). Verifica o formulário,
 // o payload enviado e a linha do tempo atualizada após salvar.

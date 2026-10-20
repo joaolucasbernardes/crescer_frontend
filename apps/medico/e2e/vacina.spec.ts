@@ -1,5 +1,4 @@
-import { expect, test } from '@playwright/test'
-import { PATIENT_ID, json, loginAs, mockPatientBase } from './support'
+import { PATIENT_ID, expect, json, loginAs, mockPatientBase, test } from './support'
 
 // Fluxo crítico: registrar uma dose aplicada (RN-08/10). Busca a vacina no catálogo, salva com a
 // rastreabilidade (lote) e espera a situação vacinal recalculada.

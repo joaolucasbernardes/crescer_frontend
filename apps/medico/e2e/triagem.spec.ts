@@ -1,5 +1,4 @@
-import { expect, test } from '@playwright/test'
-import { PATIENT_ID, json, loginAs, mockPatientBase } from './support'
+import { PATIENT_ID, expect, json, loginAs, mockPatientBase, test } from './support'
 
 // Fluxo crítico do RN-15: o preparo (triagem) que a família preencheu no app aparece para o médico
 // junto do agendamento — com a origem explícita, pois é relato não validado.
