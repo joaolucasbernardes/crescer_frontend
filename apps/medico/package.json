@@ -21,6 +21,7 @@
     "chart.js": "^4.5.1",
     "livekit-client": "^2.20.0",
     "lucide-vue-next": "^1.0.0",
+    "pdfjs-dist": "^6.4.299",
     "pinia": "^3.0.4",
     "vue": "^3.5.34",
     "vue-chartjs": "^5.3.3",
