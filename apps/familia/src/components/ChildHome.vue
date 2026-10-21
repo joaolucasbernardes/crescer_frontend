@@ -2,23 +2,23 @@
 import { onMounted, ref } from 'vue'
 import type { Attachment, EducationalContent } from '@crescer/api'
 import { fetchEducationalContent } from '@/services/education'
-import {
-  downloadAttachment,
-  fetchAttachmentObjectUrl,
-  fetchAttachments,
-} from '@/services/attachments'
+import { downloadAttachment, fetchAttachmentBlob, fetchAttachments } from '@/services/attachments'
+import { attachmentKind, formatFileSize, type AttachmentKind } from '@/utils/attachments'
 import { formatDate } from '@/utils/format'
 import HomeDiary from '@/components/HomeDiary.vue'
+import AttachmentViewer from '@/components/viewer/AttachmentViewer.vue'
 import {
   BookOpen,
   Sparkles,
   FolderOpen,
   FileText,
   Image as ImageIcon,
+  Film,
+  Music,
+  File as FileIcon,
   Download,
   Eye,
   LoaderCircle,
-  X,
 } from 'lucide-vue-next'
 
 const props = defineProps<{ childId: string; firstName: string }>()
@@ -30,43 +30,29 @@ const loadingDocs = ref(true)
 const contentError = ref(false)
 const docsError = ref(false)
 
-// Prévia de imagem em tela cheia (lightbox). PDF baixa direto.
-const preview = ref<{ name: string; url: string } | null>(null)
-const previewLoading = ref(false)
+// Visualizador em tela cheia (PDF, imagem, vídeo): índice do documento aberto.
+const viewing = ref<number | null>(null)
 const downloadingId = ref<string | null>(null)
 
-function isImage(file: Attachment): boolean {
-  return file.contentType.startsWith('image/')
-}
-
 // Ícone e acento por tipo de documento, para diferenciar receita de exame num relance.
-function docTint(file: Attachment): string {
-  return isImage(file) ? 'tint-lavender' : 'tint-peach'
+const DOC_STYLES: Record<AttachmentKind, { icon: typeof FileIcon; tint: string }> = {
+  pdf: { icon: FileText, tint: 'tint-peach' },
+  image: { icon: ImageIcon, tint: 'tint-lavender' },
+  video: { icon: Film, tint: 'tint-mint' },
+  audio: { icon: Music, tint: 'tint-mint' },
+  other: { icon: FileIcon, tint: 'tint-peach' },
 }
 
-function formatSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`
-  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`
-  return `${(bytes / (1024 * 1024)).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} MB`
+function docStyle(file: Attachment) {
+  return DOC_STYLES[attachmentKind(file.contentType)]
 }
 
-async function openDocument(file: Attachment) {
-  if (isImage(file)) {
-    previewLoading.value = true
-    preview.value = { name: file.fileName, url: '' }
-    try {
-      preview.value = {
-        name: file.fileName,
-        url: await fetchAttachmentObjectUrl(props.childId, file.id),
-      }
-    } catch {
-      closePreview()
-    } finally {
-      previewLoading.value = false
-    }
-  } else {
-    await save(file)
-  }
+function loadForViewer(file: Attachment, onProgress: (ratio: number | null) => void) {
+  return fetchAttachmentBlob(props.childId, file, onProgress)
+}
+
+function downloadForViewer(file: Attachment) {
+  return downloadAttachment(props.childId, file)
 }
 
 async function save(file: Attachment) {
@@ -78,11 +64,6 @@ async function save(file: Attachment) {
   } finally {
     downloadingId.value = null
   }
-}
-
-function closePreview() {
-  if (preview.value?.url) URL.revokeObjectURL(preview.value.url)
-  preview.value = null
 }
 
 async function loadContent() {
@@ -189,70 +170,61 @@ onMounted(() => {
         Ainda não há documentos compartilhados pelo consultório.
       </p>
       <ul v-else class="space-y-2">
-        <li v-for="d in documents" :key="d.id" class="surface-card flex items-center gap-3 p-3.5">
-          <span
-            class="flex h-10 w-10 shrink-0 items-center justify-center rounded-control text-primary-strong"
-            :class="docTint(d)"
-            aria-hidden="true"
-          >
-            <ImageIcon v-if="isImage(d)" class="h-5 w-5" />
-            <FileText v-else class="h-5 w-5" />
-          </span>
-          <div class="min-w-0 flex-1">
-            <p class="truncate text-sm font-medium text-ink">{{ d.fileName }}</p>
-            <p class="nums-tabular text-xs text-muted">
-              {{ formatSize(d.sizeBytes) }} · {{ formatDate(d.createdAt) }}
-            </p>
-          </div>
+        <li
+          v-for="(d, i) in documents"
+          :key="d.id"
+          class="surface-card flex items-center gap-2.5 p-3.5"
+        >
           <button
-            v-if="isImage(d)"
             type="button"
-            class="flex h-9 w-9 shrink-0 items-center justify-center rounded-control border border-line text-primary-strong transition-smooth hover:bg-sky-soft"
-            aria-label="Ver documento"
-            @click="openDocument(d)"
+            class="flex min-w-0 flex-1 items-center gap-3 text-left"
+            :aria-label="`Ver ${d.fileName}`"
+            @click="viewing = i"
           >
-            <Eye class="h-4 w-4" />
+            <span
+              class="flex h-10 w-10 shrink-0 items-center justify-center rounded-control text-primary-strong"
+              :class="docStyle(d).tint"
+              aria-hidden="true"
+            >
+              <component :is="docStyle(d).icon" class="h-5 w-5" />
+            </span>
+            <span class="min-w-0 flex-1">
+              <span class="block truncate text-sm font-medium text-ink">{{ d.fileName }}</span>
+              <span class="nums-tabular block text-xs text-muted">
+                {{ formatFileSize(d.sizeBytes) }} · {{ formatDate(d.createdAt) }}
+              </span>
+            </span>
           </button>
           <button
             type="button"
-            class="flex h-9 w-9 shrink-0 items-center justify-center rounded-control border border-line text-primary-strong transition-smooth hover:bg-sky-soft disabled:opacity-50"
-            aria-label="Baixar documento"
+            class="flex h-9 shrink-0 items-center gap-1.5 rounded-control border border-line px-2.5 text-sm font-medium text-primary-strong transition-smooth hover:bg-sky-soft"
+            @click="viewing = i"
+          >
+            <Eye class="h-4 w-4" />
+            Ver
+          </button>
+          <button
+            type="button"
+            class="flex h-9 shrink-0 items-center gap-1.5 rounded-control border border-line px-2.5 text-sm font-medium text-primary-strong transition-smooth hover:bg-sky-soft disabled:opacity-50"
             :disabled="downloadingId === d.id"
             @click="save(d)"
           >
             <LoaderCircle v-if="downloadingId === d.id" class="h-4 w-4 animate-spin" />
             <Download v-else class="h-4 w-4" />
+            <span class="hidden min-[400px]:inline">Baixar</span>
+            <span class="sr-only min-[400px]:hidden">Baixar documento</span>
           </button>
         </li>
       </ul>
     </section>
 
-    <!-- Lightbox de prévia de imagem -->
-    <div
-      v-if="preview"
-      class="fixed inset-0 z-50 flex flex-col bg-shade/95 p-4 pt-[calc(1rem+env(safe-area-inset-top))]"
-      @click.self="closePreview"
-    >
-      <div class="flex items-center justify-between gap-3 pb-3 text-white">
-        <p class="truncate text-sm">{{ preview.name }}</p>
-        <button
-          type="button"
-          class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/15 text-white transition-smooth hover:bg-white/25"
-          aria-label="Fechar prévia"
-          @click="closePreview"
-        >
-          <X class="h-5 w-5" />
-        </button>
-      </div>
-      <div class="flex min-h-0 flex-1 items-center justify-center">
-        <LoaderCircle v-if="previewLoading" class="h-8 w-8 animate-spin text-white/80" />
-        <img
-          v-else-if="preview.url"
-          :src="preview.url"
-          :alt="preview.name"
-          class="max-h-full max-w-full rounded-card object-contain"
-        />
-      </div>
-    </div>
+    <AttachmentViewer
+      v-if="viewing !== null"
+      v-model:index="viewing"
+      :items="documents"
+      :load="loadForViewer"
+      :download="downloadForViewer"
+      @close="viewing = null"
+    />
   </div>
 </template>
