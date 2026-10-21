@@ -49,3 +49,53 @@ jobs:
 
       - name: E2E
         run: npm run test:e2e
+
+  # A mesma suíte E2E contra as imagens Nginx que vão para o ar. Pega o que só o servidor de
+  # produção decide — foi assim que escapou o worker do PDF (.mjs) servido como octet-stream, que
+  # o `vite preview` do job acima tipava certo.
+  e2e-artifact:
+    name: E2E na imagem de produção (Nginx)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build images
+        run: |
+          docker build -f apps/medico/Dockerfile -t crescer-medico:ci .
+          docker build -f apps/familia/Dockerfile -t crescer-familia:ci .
+
+      # O nginx.conf também escuta em 443 e exige um certificado: um autoassinado basta aqui.
+      - name: Start images
+        run: |
+          mkdir -p certs
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=localhost" \
+            -keyout certs/server.key -out certs/fullchain.crt
+          docker run -d --name medico -p 4173:80 -v "$PWD/certs:/etc/nginx/certs:ro" crescer-medico:ci
+          docker run -d --name familia -p 4174:80 -v "$PWD/certs:/etc/nginx/certs:ro" crescer-familia:ci
+          for port in 4173 4174; do
+            for i in $(seq 1 30); do curl -fs "http://localhost:$port/" > /dev/null && break; sleep 1; done
+          done
+
+      - name: Family app serves the PDF worker as JavaScript
+        run: |
+          worker=$(docker exec familia sh -c 'ls /usr/share/nginx/html/assets | grep -m1 pdf.worker')
+          type=$(curl -s -o /dev/null -w '%{content_type}' "http://localhost:4174/assets/$worker")
+          echo "$worker -> $type"
+          case "$type" in *javascript*) ;; *) echo "::error::worker do PDF servido como $type"; exit 1 ;; esac
+
+      - name: Install Playwright browser
+        run: npx playwright install --with-deps chromium
+
+      - name: E2E against Nginx
+        run: npm run test:e2e
+        env:
+          E2E_BASE_URL: http://localhost:4173
