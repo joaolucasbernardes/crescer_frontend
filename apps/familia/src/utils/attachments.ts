@@ -24,6 +24,8 @@ export function kindLabel(kind: AttachmentKind): string {
 
 export function formatFileSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`
-  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`
+  // Compara já arredondado: 1 byte abaixo de 1 MB vira "1 MB", não "1024 KB".
+  const kb = Math.round(bytes / 1024)
+  if (kb < 1024) return `${kb} KB`
   return `${(bytes / (1024 * 1024)).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} MB`
 }

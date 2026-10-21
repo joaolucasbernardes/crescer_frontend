@@ -1,21 +1,65 @@
 import { describe, expect, it } from 'vitest'
-import { attachmentKind, formatFileSize } from './attachments'
+import { attachmentKind, formatFileSize, kindLabel } from './attachments'
 
+const KB = 1024
+const MB = 1024 * 1024
+
+// Classificação do anexo, que decide qual visualizador abre. Partição de equivalência por
+// família de content-type, incluindo os que o backend aceita e os que caem em "sem prévia".
 describe('attachmentKind', () => {
-  it('classifica pelo content-type para escolher o visualizador', () => {
-    expect(attachmentKind('application/pdf')).toBe('pdf')
-    expect(attachmentKind('image/png')).toBe('image')
-    expect(attachmentKind('image/webp')).toBe('image')
-    expect(attachmentKind('video/quicktime')).toBe('video')
-    expect(attachmentKind('audio/mpeg')).toBe('audio')
-    expect(attachmentKind('application/zip')).toBe('other')
+  it.each([
+    ['application/pdf', 'pdf'],
+    ['image/png', 'image'],
+    ['image/jpeg', 'image'],
+    ['image/webp', 'image'],
+    ['video/mp4', 'video'],
+    ['video/quicktime', 'video'],
+    ['video/webm', 'video'],
+    ['audio/mpeg', 'audio'],
+    ['application/zip', 'other'],
+    ['text/plain', 'other'],
+    ['', 'other'],
+  ])('%s → %s', (contentType, expected) => {
+    expect(attachmentKind(contentType)).toBe(expected)
+  })
+
+  // Casos de erro comum (error guessing): "pdf" só é PDF se o tipo for exatamente esse, e um
+  // prefixo parecido não pode ser confundido com imagem/vídeo.
+  it.each([
+    ['application/pdfx', 'other'],
+    ['imagem/png', 'other'],
+    ['xvideo/mp4', 'other'],
+  ])('não confunde tipos parecidos: %s → %s', (contentType, expected) => {
+    expect(attachmentKind(contentType)).toBe(expected)
   })
 })
 
+// Rótulo exibido no cabeçalho do visualizador, um por classe.
+describe('kindLabel', () => {
+  it.each([
+    ['pdf', 'PDF'],
+    ['image', 'Imagem'],
+    ['video', 'Vídeo'],
+    ['audio', 'Áudio'],
+    ['other', 'Arquivo'],
+  ] as const)('%s → %s', (kind, label) => {
+    expect(kindLabel(kind)).toBe(label)
+  })
+})
+
+// Análise de valor-limite nas trocas de unidade (B → KB → MB) e formato pt-BR (vírgula decimal).
 describe('formatFileSize', () => {
-  it('usa a unidade adequada, em pt-BR', () => {
-    expect(formatFileSize(512)).toBe('512 B')
-    expect(formatFileSize(183_000)).toBe('179 KB')
-    expect(formatFileSize(15.5 * 1024 * 1024)).toBe('15,5 MB')
+  it.each([
+    [0, '0 B'],
+    [1, '1 B'],
+    [KB - 1, '1023 B'],
+    [KB, '1 KB'],
+    [183_000, '179 KB'],
+    [MB - 1, '1 MB'],
+    [MB, '1 MB'],
+    [15.5 * MB, '15,5 MB'],
+    [100 * MB, '100 MB'],
+  ])('%i bytes → %s', (bytes, expected) => {
+    expect(formatFileSize(bytes)).toBe(expected)
   })
 })
