@@ -1,4 +1,6 @@
-import type { Page, Route } from '@playwright/test'
+import { test as base, type Page, type Route } from '@playwright/test'
+
+export { expect } from '@playwright/test'
 
 // Utilitários compartilhados dos E2E: sessão falsa (JWT sem assinatura, suficiente para a SPA ler
 // os papéis) e as respostas base que o prontuário sempre carrega. A API é simulada via route — os
@@ -22,6 +24,20 @@ export const patient = {
 export function json(body: unknown, status = 200) {
   return { status, contentType: 'application/json', body: JSON.stringify(body) }
 }
+
+/**
+ * `test` com a API isolada: chamada a /api que o teste não simulou recebe 503, em vez de seguir o
+ * proxy do preview até um backend local que esteja no ar — ele responderia 401 ao JWT falso e a SPA
+ * derrubaria a sessão. As rotas registradas depois, no próprio teste, têm precedência.
+ */
+export const test = base.extend({
+  page: async ({ page }, use) => {
+    await page.route('**/api/**', (route: Route) =>
+      route.fulfill(json({ message: 'Rota não simulada neste teste.' }, 503)),
+    )
+    await use(page)
+  },
+})
 
 /** JWT de mentira (sem assinatura válida): a SPA só decodifica o payload para ler os papéis. */
 export function fakeJwt(roles: string[]): string {

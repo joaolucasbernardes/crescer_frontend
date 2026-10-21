@@ -1,5 +1,4 @@
-import { expect, test } from '@playwright/test'
-import { PATIENT_ID, json, loginAs, mockPatientBase } from './support'
+import { PATIENT_ID, expect, json, loginAs, mockPatientBase, test } from './support'
 
 // Fluxo crítico do RN-15: o que a família registrou em casa chega ao prontuário como "informado
 // pelo responsável" e o médico carimba a revisão (sem editar o relato).

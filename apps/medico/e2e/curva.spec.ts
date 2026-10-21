@@ -1,5 +1,4 @@
-import { expect, test } from '@playwright/test'
-import { PATIENT_ID, json, loginAs, mockPatientBase } from './support'
+import { PATIENT_ID, expect, json, loginAs, mockPatientBase, test } from './support'
 
 // Fluxo crítico: plotar a curva de crescimento (RN-05/06). O resumo do paciente carrega as séries
 // e as referências OMS, desenha o gráfico e, ao registrar uma medida nova, replota com ela.

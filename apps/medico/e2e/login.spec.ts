@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './support'
 
 // Fluxo crítico: login sem MFA leva o médico à lista de pacientes. A API é simulada via route,
 // então o teste cobre o comportamento da SPA (estado, guarda de rota e navegação) isoladamente.
