@@ -418,6 +418,17 @@
     @apply rounded-card border border-line bg-surface shadow-soft;
   }
 
+  /* Botão redondo das barras do visualizador de anexos (sempre sobre o fundo escuro). */
+  .viewer-tool {
+    @apply flex h-9 w-9 items-center justify-center rounded-full text-white/85 transition-smooth;
+  }
+  .viewer-tool:hover:not(:disabled) {
+    @apply bg-white/15 text-white;
+  }
+  .viewer-tool:disabled {
+    @apply cursor-default opacity-35;
+  }
+
   /* Tile de estatística: superfície tingida, sem peso visual de borda dura. */
   .stat-tile {
     @apply relative overflow-hidden rounded-card border p-4 shadow-soft transition-smooth;
